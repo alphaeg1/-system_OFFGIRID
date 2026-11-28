@@ -199,7 +199,7 @@ body.sh #shade{opacity:1;pointer-events:auto}body.sh #sheet{transform:none}
 'use strict';
 /* OFFGRID — أبلكيشن الآيفون
    كل جهاز بيحفظ عنده الأول (يشتغل من غير نت)، وأول ما يلقط نت بيرفع اللي اتسجل ويجيب اللي الأجهزة التانية ضافته */
-const SB_URL = 'https://inucitipqkixhcxrpufp.supabase.co', SB_KEY = 'sb_publishable_MtF1Nj_93rVB-ouSvuRi5w_dQOUzFIA', DOMAIN = 'offgrid.local', VER = '4.3';
+const SB_URL = 'https://inucitipqkixhcxrpufp.supabase.co', SB_KEY = 'sb_publishable_MtF1Nj_93rVB-ouSvuRi5w_dQOUzFIA', DOMAIN = 'offgrid.local', VER = '4.4';
 let PUB = null; const IMGC = new Map();
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -556,32 +556,83 @@ function vaultSet() {
 /* ---------- تسجيل سريع بالكلام (مجاني — مايك الكيبورد) ---------- */
 const clientLinkOf = s => s.fields.find(f => f.t === 'link' && f.to === 'clients' && !f.off);
 let QC = null;
+function parseAmount(low) {
+  const dm = low.match(/\d{1,9}(?:\.\d+)?/g);
+  if (dm) { const n = dm.map(Number).filter(x => x > 0 && x < 1e9); if (n.length) return n[0]; }
+  const units = { 'صفر': 0, 'واحد': 1, 'واحده': 1, 'اتنين': 2, 'إتنين': 2, 'اثنين': 2, 'تلاتة': 3, 'ثلاثة': 3, 'تلاته': 3, 'تلت': 3, 'اربعة': 4, 'أربعة': 4, 'اربعه': 4, 'ربع': 4, 'خمسة': 5, 'خمسه': 5, 'خمس': 5, 'ستة': 6, 'سته': 6, 'ست': 6, 'سبعة': 7, 'سبعه': 7, 'سبع': 7, 'تمانية': 8, 'ثمانية': 8, 'تمنية': 8, 'تمن': 8, 'تسعة': 9, 'تسعه': 9, 'تسع': 9, 'عشرة': 10, 'عشره': 10, 'عشر': 10 };
+  const tens = { 'عشرين': 20, 'تلاتين': 30, 'ثلاثين': 30, 'اربعين': 40, 'أربعين': 40, 'خمسين': 50, 'ستين': 60, 'سبعين': 70, 'تمانين': 80, 'ثمانين': 80, 'تسعين': 90 };
+  const hund = { 'مية': 100, 'ميه': 100, 'مئة': 100, 'ميتين': 200, 'متين': 200, 'مئتين': 200, 'تلتمية': 300, 'تلتميه': 300, 'تلاتمية': 300, 'تلاتميه': 300, 'ثلاثمائة': 300, 'ربعمية': 400, 'اربعمية': 400, 'خمسمية': 500, 'خمسميه': 500, 'خمسمائة': 500, 'ستمية': 600, 'سبعمية': 700, 'تمنمية': 800, 'تمنميه': 800, 'تسعمية': 900 };
+  const scal = { 'الف': 1000, 'ألف': 1000, 'الفين': 2000, 'ألفين': 2000, 'تلتالاف': 3000, 'خمستالاف': 5000, 'الاف': 1000, 'آلاف': 1000, 'الآف': 1000, 'مليون': 1000000, 'مليونين': 2000000 };
+  const ws = low.split(/[\s،.,]+/).filter(Boolean);
+  const ALL = { ...units, ...tens, ...hund, ...scal };
+  const CAND = Object.keys(ALL).sort((a, b) => b.length - a.length);
+  let total = 0, found = false, pendK = 0;
+  ws.forEach(w0 => {
+    let w = w0;
+    if (w.length > 2 && (w[0] === 'و') && ALL[w] == null) w = w.slice(1);
+    if (!w || w === 'و') return;
+    let v = units[w] != null ? units[w] : tens[w] != null ? tens[w] : hund[w] != null ? hund[w] : scal[w] != null ? scal[w] : null;
+    if (v == null && w.length > 2) { const cw = CAND.find(k => k.length >= 3 && w.includes(k)); if (cw) v = ALL[cw]; }
+    if (v == null) return;
+    found = true;
+    if (scal[w] != null && pendK > 0 && pendK < v) { total += pendK * v; pendK = 0; }
+    else if (v >= 1000) { total += (pendK || 1) * v; pendK = 0; }
+    else { pendK += v; }
+  });
+  total += pendK;
+  return found && total > 0 ? total : null;
+}
 function parseQuick(raw) {
-  const text = enDigits(String(raw || '')).replace(/[ً-ٕـ]/g, '').trim(); if (!text) return null;
+  const text = enDigits(String(raw || '')).replace(/[ً-ٕـ]/g, '').replace(/\s+/g, ' ').trim(); if (!text) return null;
   const low = text.toLowerCase();
-  const nums = (text.match(/\d{1,7}(?:\.\d+)?/g) || []).map(Number).filter(n => n > 0 && n < 1e7);
-  const amount = nums.length ? nums[0] : null;
+  const amount = parseAmount(low);
   let client = null, clientName = '';
   recs('clients').forEach(c => { const n = String(c.data.n || '').trim(); if (n.length >= 2 && low.includes(n.toLowerCase()) && n.length > clientName.length) { client = c; clientName = n; } });
-  const has = (...w) => w.some(x => low.includes(x));
-  let key = null;
-  if (has('صرف', 'مصروف', 'اشتر', 'اتصرف', 'بنزين', 'فاتورة', 'دفعت على', 'دفعت في', 'جبت')) key = 'exp';
-  else if (has('سلم', 'سلّم', 'تسليم', 'ريل', 'فيديو', 'ريلز', 'نزلت')) key = 'dels';
-  else if (has('سحب', 'سحبت')) key = 'wd';
-  else if (has('عميل جديد', 'كلاينت جديد', 'ضيف عميل', 'اضف عميل', 'عميل اسمه', 'كلاينت اسمه')) key = 'clients';
-  else if (has('دفع', 'حصل', 'حصّل', 'قبض', 'حوّل', 'سدد', 'اتحصل', 'جالي')) key = 'pays';
-  else if (has('كلمت', 'اتصلت', 'ملاحظة', 'مكالمة', 'ملاحظه', 'رد', 'مردش')) key = 'notes';
-  if (!key) key = client && amount != null ? 'pays' : amount != null ? 'exp' : 'notes';
+  let emp = null, empName = '';
+  const teamSec = CFG().sections.find(x => x.k === 'team');
+  if (teamSec) recs('team').forEach(c => { const n = String((c.data[(titleF(teamSec) || {}).k] || c.data.n || '')).trim(); if (n.length >= 2 && low.includes(n.toLowerCase()) && n.length > empName.length) { emp = c; empName = n; } });
+  const KW = {
+    exp: ['صرف', 'مصروف', 'مصاريف', 'اشتر', 'شريت', 'اتصرف', 'بنزين', 'سولار', 'فاتور', 'دفعت على', 'دفعت في', 'دفعت ثمن', 'جبت', 'خدت', 'مواصلات', 'اكل', 'أكل', 'غدا', 'ادوات', 'أدوات', 'اعلان', 'إعلان', 'ممول', 'بوست ممول'],
+    income: ['دخل تاني', 'دخل اضافي', 'دخل إضافي', 'دخل من برا', 'شغل برا', 'خدمة برا', 'خدمه برا', 'مونتاج', 'تصوير', 'تصميم', 'جرافيك', 'موشن', 'لوجو', 'بوستر', 'فيديو لحد برا'],
+    pays: ['دفع', 'حصل', 'حصّل', 'حصلت', 'قبض', 'قبضت', 'حوّل', 'حولت', 'سدد', 'اتحصل', 'جالي', 'قسط', 'مقدم', 'دفعة', 'العميل دفع', 'فلوس من'],
+    dels: ['سلم', 'سلّم', 'تسليم', 'سلمت', 'نزلت ريل', 'نزلت فيديو', 'ريل ل', 'فيديو ل', 'ريلز', 'تسليمة', 'خلصت ريل'],
+    wd: ['سحب', 'سحبت', 'مرتب', 'سلفة', 'سلفه', 'صرفت لـ', 'ادى سلفة'],
+    clients: ['عميل جديد', 'كلاينت جديد', 'ضيف عميل', 'اضف عميل', 'عميل اسمه', 'كلاينت اسمه', 'اشترك عميل', 'عميل جه'],
+    notes: ['كلمت', 'اتصلت', 'ملاحظة', 'ملاحظه', 'مكالمة', 'رد', 'مردش', 'مهتم', 'مش مهتم', 'تابع', 'قالي'],
+    tasks: ['مهمة', 'مهمه', 'لازم اعمل', 'لازم نعمل', 'تاسك', 'افتكر'],
+    debts: ['دين', 'ديون', 'مستحق', 'عليا فلوس', 'ليا فلوس', 'عليه فلوس']
+  };
+  const score = {};
+  Object.keys(KW).forEach(k => { score[k] = KW[k].reduce((n, w) => n + (low.includes(w) ? 1 : 0), 0); });
+  CFG().sections.forEach(s => { const nm = String(s.n || '').toLowerCase().trim(); if (nm.length >= 3 && low.includes(nm)) score[s.k] = (score[s.k] || 0) + 3; });
+  if (emp) score.wd = (score.wd || 0) + 1;
+  let key = null, best = 0;
+  Object.keys(score).forEach(k => { if (score[k] > best && SEC(k)) { best = score[k]; key = k; } });
+  if (!key) { if (emp && amount != null) key = 'wd'; else if (client && amount != null) key = 'pays'; else if (amount != null) key = 'exp'; else if (client) key = 'notes'; else key = 'notes'; }
   const s = SEC(key); if (!s) return null;
-  const mf = fOf(s, 'money'), lf = clientLinkOf(s), tf = titleF(s), df = fOf(s, 'date'), cf = fOf(s, 'check'), nf = s.fields.find(f => f.t === 'text' && !f.off);
+  const mf = fOf(s, 'money'), lf = clientLinkOf(s), tlf = (s.fields.find(f => f.t === 'link' && f.to === 'team' && !f.off)), df = fOf(s, 'date'), cf = fOf(s, 'check');
+  const textFields = s.fields.filter(f => f.t === 'text' && !f.off);
+  const personF = textFields.find(f => /من|اسم|عميل|موظف|مين/.test(String(f.l || '')));
+  const contentF = textFields.find(f => f !== personF) || (personF ? null : textFields[0]);
   const data = {};
   if (mf && amount != null) data[mf.k] = amount;
   if (lf && client) data[lf.k] = client.id;
+  if (tlf && emp) data[tlf.k] = emp.id;
   if (df) data[df.k] = today();
-  if (cf && key === 'pays') data[cf.k] = true;
-  if (key === 'clients' && nf) { let nm = text.replace(/عميل جديد|كلاينت جديد|ضيف عميل|اضف عميل|اسمها|اسمه/g, '').trim(); data[nf.k] = (nm || text).slice(0, 60); }
-  else if (tf && tf.t !== 'link') { let d = text; if (amount != null) d = d.replace(String(amount), ''); if (clientName) d = d.replace(clientName, ''); d = d.replace(/\bجنيه\b|\bجنيها\b|\bج\b|\bلـ|\bل |\bمن |\bعلى |\bعند /g, '').replace(/\s+/g, ' ').trim(); data[tf.k] = d.slice(0, 80) || s.n; }
-  return { key, s, data, client, clientName, amount, raw: text };
+  if (cf && (key === 'pays' || key === 'income')) data[cf.k] = true;
+  let desc = text;
+  if (amount != null) desc = desc.replace(new RegExp(String(amount), 'g'), '');
+  if (clientName) desc = desc.replace(new RegExp(clientName, 'g'), '');
+  if (empName) desc = desc.replace(new RegExp(empName, 'g'), '');
+  (KW[key] || []).forEach(w => { if (!/\s/.test(w)) desc = desc.replace(new RegExp(w, 'g'), ''); });
+  desc = desc.replace(/\bجنيه\b|\bجنيها\b|\bجنية\b|\bج\b|\bلـ|\bل |\bمن |\bعلى |\bعند |\bفي /g, ' ').replace(/\s+/g, ' ').trim();
+  if (key === 'clients') { const nf = textFields[0]; if (nf) data[nf.k] = (desc || text).slice(0, 60); }
+  else {
+    if (clientName && !lf && personF) data[personF.k] = clientName;
+    if (contentF) data[contentF.k] = (desc || s.n).slice(0, 80);
+    else if (personF && !data[personF.k]) data[personF.k] = (desc || s.n).slice(0, 80);
+  }
+  return { key, s, data, client, clientName, emp, empName, amount, raw: text };
 }
 function quickCapture() {
   sheet('تسجيل سريع', '<p class="mu sm">دوس زرار التسجيل واتكلم عادي، والسيستم هيفرّغ كلامك ويحطّه في مكانه. أمثلة:<br>«صرفت ٥٠ بنزين» · «أحمد دفع ٣٠٠» · «سلّمت ريل لسارة» · «عميل جديد اسمه كريم».</p>' +
@@ -610,13 +661,17 @@ function quickEdit() {
 let REC = null, RECCHUNKS = [], ASR = null, ASRLOAD = null;
 async function loadASR() {
   if (ASR) return ASR;
-  if (!ASRLOAD) ASRLOAD = (async () => { const m = await import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2'); m.env.allowLocalModels = false; ASR = await m.pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny'); return ASR; })();
+  if (!ASRLOAD) ASRLOAD = (async () => { const m = await import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2'); m.env.allowLocalModels = false; ASR = await m.pipeline('automatic-speech-recognition', 'Xenova/whisper-base'); return ASR; })();
   return ASRLOAD;
 }
 async function blobToAudio(blob) {
   const ab = await blob.arrayBuffer(), AC = window.AudioContext || window.webkitAudioContext, ac = new AC();
-  const buf = await ac.decodeAudioData(ab), d = buf.getChannelData(0), ratio = buf.sampleRate / 16000, len = Math.floor(d.length / ratio), out = new Float32Array(len);
-  for (let i = 0; i < len; i++) out[i] = d[Math.floor(i * ratio)] || 0;
+  const buf = await ac.decodeAudioData(ab);
+  let d;
+  if (buf.numberOfChannels > 1) { const a = buf.getChannelData(0), b = buf.getChannelData(1); d = new Float32Array(a.length); for (let i = 0; i < a.length; i++) d[i] = (a[i] + b[i]) / 2; }
+  else d = buf.getChannelData(0);
+  const ratio = buf.sampleRate / 16000, len = Math.floor(d.length / ratio), out = new Float32Array(len);
+  for (let i = 0; i < len; i++) { const p = i * ratio, i0 = Math.floor(p), f = p - i0, a = d[i0] || 0, b = d[i0 + 1] != null ? d[i0 + 1] : a; out[i] = a + (b - a) * f; }
   try { ac.close(); } catch (e) { /* */ } return out;
 }
 async function micToggle(btn) {
@@ -627,7 +682,7 @@ async function micToggle(btn) {
     REC.onstop = async () => {
       stream.getTracks().forEach(t => t.stop()); const ta = $('qc_t'); if (!ta) return;
       btn.textContent = ''; btn.insertAdjacentHTML('beforeend', ico('spark', 18) + ' بفرّغ الصوت…'); btn.disabled = true; btn.style.background = '';
-      try { const blob = new Blob(RECCHUNKS); if (blob.size) { const audio = await blobToAudio(blob); const asr = await loadASR(); const out = await asr(audio, { language: 'arabic', task: 'transcribe' }); const txt = String((out && out.text) || '').trim(); if (txt) ta.value = (ta.value ? ta.value.trim() + ' ' : '') + txt; else toast('مسمعتش كلام واضح — جرّب تاني'); } }
+      try { const blob = new Blob(RECCHUNKS); if (blob.size) { const audio = await blobToAudio(blob); const asr = await loadASR(); const out = await asr(audio, { language: 'arabic', task: 'transcribe', chunk_length_s: 30, no_repeat_ngram_size: 3 }); const txt = String((out && out.text) || '').trim(); if (txt) ta.value = (ta.value ? ta.value.trim() + ' ' : '') + txt; else toast('مسمعتش كلام واضح — جرّب تاني'); } }
       catch (e) { toast('مش قادر أفرّغ الصوت — تأكد من النت أول مرة، أو اكتبها'); }
       btn.disabled = false; btn.innerHTML = ico('phone', 18) + ' اضغط وسجّل بصوتك'; ta.focus();
     };
@@ -1684,4 +1739,4 @@ function agreeFix(cid) {
 }
 
 </script>
-</body></html> 
+</body></html>
