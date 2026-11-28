@@ -199,7 +199,7 @@ body.sh #shade{opacity:1;pointer-events:auto}body.sh #sheet{transform:none}
 'use strict';
 /* OFFGRID — أبلكيشن الآيفون
    كل جهاز بيحفظ عنده الأول (يشتغل من غير نت)، وأول ما يلقط نت بيرفع اللي اتسجل ويجيب اللي الأجهزة التانية ضافته */
-const SB_URL = 'https://inucitipqkixhcxrpufp.supabase.co', SB_KEY = 'sb_publishable_MtF1Nj_93rVB-ouSvuRi5w_dQOUzFIA', DOMAIN = 'offgrid.local', VER = '4.0';
+const SB_URL = 'https://inucitipqkixhcxrpufp.supabase.co', SB_KEY = 'sb_publishable_MtF1Nj_93rVB-ouSvuRi5w_dQOUzFIA', DOMAIN = 'offgrid.local', VER = '4.1';
 let PUB = null; const IMGC = new Map();
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -504,7 +504,7 @@ function render() {
   const mn = $('main'), st = mn.scrollTop, qf = document.activeElement && document.activeElement.id === 'q';
   mn.innerHTML = t === 'home' ? homeHtml() : t === 'week' ? weekHtml() : t === 'more' ? moreHtml() : s ? listHtml(s) : '';
   mn.scrollTop = st;
-  const q = $('q'); if (q) { q.value = VIEW.q; if (qf) q.focus(); q.oninput = () => { VIEW.q = q.value; const p = q.selectionStart; render(); const n = $('q'); n.focus(); n.setSelectionRange(p, p); }; }
+  const q = $('q'); if (q) { q.value = VIEW.q; if (qf) q.focus(); q.oninput = () => { VIEW.q = q.value; clearTimeout(window._qT); window._qT = setTimeout(() => { const o = $('q'), p = o ? o.selectionStart : 0; render(); const n = $('q'); if (n) { n.focus(); n.setSelectionRange(p, p); } }, 170); }; }
   syncStatus();
 }
 function itemHtml(s, r) {
@@ -518,6 +518,39 @@ function itemHtml(s, r) {
     pill + (mf && d[mf.k] ? '<div class="amt ' + (s.flow || '') + '">' + money(d[mf.k]) + '</div>' : '') + '</div>';
 }
 
+/* ---------- الخزنة ---------- */
+const vaultRec = () => (ROWS.get('vault') || { data: {} }).data;
+function vaultCalc() {
+  let inn = 0, out = 0;
+  CFG().sections.forEach(s => { if (!s.flow) return; const mf = fOf(s, 'money'); if (!mf) return;
+    recs(s.k).forEach(r => { if (!counted(s, r)) return; const v = +r.data[mf.k] || 0; if (s.flow === 'out') out += v; else inn += v; }); });
+  (calcOvr()._adj || []).forEach(a => { const v = +a.v || 0; if ((a.b || 'other') === 'out') out += v; else inn += v; });
+  const v = vaultRec(), has = v.actual != null && v.actual !== '';
+  const expected = inn - out, actual = has ? +v.actual : null;
+  return { inn, out, expected, actual, has, diff: has ? actual - expected : null, at: v.at || '' };
+}
+function vaultCard() {
+  if (!canMoney()) return '';
+  const c = vaultCalc();
+  return '<div class="card" style="border-color:var(--ac2);margin-bottom:12px">' +
+    '<div class="row" style="justify-content:space-between;align-items:center"><b style="font-size:16px">' + ico('in', 20) + ' الخزنة</b>' +
+    '<button class="btn g" style="padding:8px 14px;font-size:14px" onclick="vaultSet()">سجّل الموجود</button></div>' +
+    '<div class="v num" style="font-size:30px;margin:10px 0 2px' + (c.has ? '' : ';opacity:.45') + '">' + (c.has ? money(c.actual) : 'مش متسجل') + '</div>' +
+    '<div class="mu sm">الموجود في الخزنة دلوقتي' + (c.at ? ' · آخر تحديث ' + dshort(c.at) : '') + '</div>' +
+    '<div class="big" style="margin-top:12px">' +
+    '<div class="k"><div class="l">المفروض يكون موجود</div><div class="v num" style="font-size:19px">' + money(c.expected) + '</div></div>' +
+    '<div class="k"><div class="l">إجمالي اللي اتصرف</div><div class="v num bad" style="font-size:19px">' + money(c.out) + '</div></div>' +
+    (c.has ? '<div class="k w" style="background:var(--card);border-color:var(--line)"><div class="l">الفرق (الموجود − المفروض)</div><div class="v num ' + (c.diff < 0 ? 'bad' : c.diff > 0 ? 'ok' : '') + '" style="font-size:20px">' + (c.diff > 0 ? '+' : '') + money(c.diff) + ' ' + (c.diff < 0 ? 'ناقص' : c.diff > 0 ? 'زيادة' : 'مظبوط ✓') + '</div></div>' : '') +
+    '</div></div>';
+}
+function vaultSet() {
+  const c = vaultCalc();
+  sheet('الموجود في الخزنة', '<p class="mu sm">عُدّ الفلوس اللي في الخزنة فعلاً دلوقتي واكتب الرقم. حسب الحسابات المفروض يكون <b>' + money(c.expected) + '</b>.</p>' +
+    '<div class="fld"><label>الموجود فعلاً دلوقتي</label><input id="vk_a" type="number" inputmode="decimal" value="' + esc(c.has ? c.actual : '') + '" placeholder="اكتب الرقم"></div>', 'حفظ', () => {
+      const a = $('vk_a').value.trim(); saveRec('meta', 'vault', { actual: a === '' ? '' : +a, at: new Date().toISOString(), by: ME.name }); closeSheet(); render(); toast('اتسجل ✓');
+    });
+}
+
 /* ---------- الرئيسية ---------- */
 function homeHtml() {
   const m = VIEW.m, c = monthCalc(m), cs = CFG().sections.filter(s => !s.hidden);
@@ -528,7 +561,7 @@ function homeHtml() {
   let pend = 0; cs.forEach(s => { const cf = fOf(s, 'check'), mf = fOf(s, 'money'); if (s.flow === 'in' && cf && mf) pend += sum(recs(s.k).filter(r => !r.data[cf.k]), r => r.data[mf.k]); });
   const recent = [...ROWS.values()].filter(r => SEC(r.coll) && !SEC(r.coll).hidden).sort((a, b) => (b.at || '') < (a.at || '') ? -1 : 1).slice(0, 6);
   const inst = !navigator.standalone && /iphone|ipad/i.test(navigator.userAgent) && !window.matchMedia('(display-mode: standalone)').matches;
-  return inboxCard() + (inst ? '<div id="inst" style="display:block"><b>نزّل الأبلكيشن على الشاشة الرئيسية</b>دوس على زرار المشاركة تحت في Safari وبعدين «إضافة إلى الشاشة الرئيسية». بعدها افتحه من الأيقونة.</div>' : '') +
+  return vaultCard() + inboxCard() + (inst ? '<div id="inst" style="display:block"><b>نزّل الأبلكيشن على الشاشة الرئيسية</b>دوس على زرار المشاركة تحت في Safari وبعدين «إضافة إلى الشاشة الرئيسية». بعدها افتحه من الأيقونة.</div>' : '') +
     '<div class="month"><button onclick="mv(-1)" aria-label="الشهر اللي فات">' + ico('r', 18) + '</button><b>' + mName(m) + '</b><button onclick="mv(1)" aria-label="الشهر الجاي">' + ico('l', 18) + '</button></div>' +
     '<div class="big"><div class="k w" onclick="calcInfo(\'net\')"><div class="l">صافي الدخل الشهري <span style="opacity:.7;font-size:11.5px">· الدخل الثابت − المصروفات (من غير المقدم والمؤخر)</span></div><div class="v num ' + (c.net < 0 ? 'bad' : '') + '">' + money(c.net) + '</div></div>' +
     '<div class="k" onclick="calcInfo(\'fixed\')"><div class="l">دخل ثابت</div><div class="v num ok">' + money(c.fixed) + '</div>' + (c.other ? '<div class="mu sm">+ دخل تاني ' + money(c.other) + '</div>' : '') + '</div><div class="k" onclick="calcInfo(\'out\')"><div class="l">اللي اتصرف</div><div class="v num bad">' + money(c.out) + '</div></div>' +
@@ -1134,7 +1167,7 @@ function markSeen(x) { const S = seenMap(); S[x.t] = x.rows.reduce((m, r) => (r.
 function inboxOpen(t) {
   const x = threads().find(y => y.t === t) || (/^c_/.test(t) ? clientThread(t.slice(2)) : null); if (!x) return; INBOX_T = t; markSeen(x);
   const wa = waNum(x.phone || ''), leads = x.rows.filter(r => r.coll === 'lead' && r.data.kind !== 'reg');
-  sheet(x.name || 'زائر', '<div class="row" style="gap:8px;margin-bottom:10px"><button class="btn sm1" onclick="callStart(\'' + esc(x.t) + '\',\'' + jsq(x.name || 'زائر') + '\')">' + ico('phone', 18) + ' مكالمة</button>' + (wa ? '<button class="btn wa sm1" onclick="openX(\'https://wa.me/' + wa + '\')">' + ico('wa', 18) + ' واتساب</button>' : '') + '<button class="btn g sm1" onclick="inboxPage()">' + ico('r', 18) + ' الكل</button></div>' +
+  sheet((x.name || 'زائر') + (x.phone ? '  ·  ' + x.phone : ''), '<div class="row" style="gap:8px;margin-bottom:10px"><button class="btn sm1" onclick="callStart(\'' + esc(x.t) + '\',\'' + jsq(x.name || 'زائر') + '\')">' + ico('phone', 18) + ' مكالمة</button>' + (wa ? '<button class="btn wa sm1" onclick="openX(\'https://wa.me/' + wa + '\')">' + ico('wa', 18) + ' واتساب</button>' : '') + '<button class="btn g sm1" onclick="inboxPage()">' + ico('r', 18) + ' الكل</button></div>' +
     (leads.length ? leads.map(r => '<div class="fld"><label>حالة حجز «' + esc(r.data.s) + '»</label><div class="chips">' + Object.keys(LST).map(k => '<button class="' + ((r.data.status || 'new') === k ? 'on' : '') + '" onclick="leadSt(\'' + r.id + '\',\'' + k + '\')">' + LST[k][0] + '</button>').join('') + '</div></div>').join('') : '') +
     '<div class="chat ib" id="ib_th">' + threadHtml(x.rows, 'team') + '</div><div class="row" style="gap:8px;margin-top:10px"><textarea id="ib_m" rows="2" placeholder="اكتب ردك… هيوصله في الأبلكيشن"></textarea><button class="btn" style="padding:12px 14px" onclick="inboxSend()">' + ico('send', 20) + '</button></div>', 'قفل', () => { INBOX_T = null; closeSheet(); render(); });
   const b = $('ib_th'); b.scrollTop = b.scrollHeight;
