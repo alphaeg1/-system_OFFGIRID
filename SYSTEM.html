@@ -199,7 +199,7 @@ body.sh #shade{opacity:1;pointer-events:auto}body.sh #sheet{transform:none}
 'use strict';
 /* OFFGRID — أبلكيشن الآيفون
    كل جهاز بيحفظ عنده الأول (يشتغل من غير نت)، وأول ما يلقط نت بيرفع اللي اتسجل ويجيب اللي الأجهزة التانية ضافته */
-const SB_URL = 'https://inucitipqkixhcxrpufp.supabase.co', SB_KEY = 'sb_publishable_MtF1Nj_93rVB-ouSvuRi5w_dQOUzFIA', DOMAIN = 'offgrid.local', VER = '4.4';
+const SB_URL = 'https://inucitipqkixhcxrpufp.supabase.co', SB_KEY = 'sb_publishable_MtF1Nj_93rVB-ouSvuRi5w_dQOUzFIA', DOMAIN = 'offgrid.local', VER = '4.5';
 let PUB = null; const IMGC = new Map();
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -246,7 +246,7 @@ const F = (k, l, t, x) => Object.assign({ k, l, t }, x || {});
 const DEF = { v: 1, sections: [
   { k: 'clients', n: 'العملاء', i: 'users', tab: 1, fields: [F('n', 'الاسم', 'text'), F('p', 'التليفون', 'phone'), F('t', 'قيمة الاشتراك', 'money'), F('r', 'عدد الريلز', 'number'), F('st', 'بداية الاشتراك', 'date'), F('plan', 'المدة بالشهور', 'number')], sub: { start: 'st', months: 'plan' }, goal: { field: 'r', from: 'dels', label: 'الريلز' } },
   { k: 'pays', n: 'الدفعات', i: 'in', flow: 'in', tab: 1, fields: [F('c', 'العميل', 'link', { to: 'clients' }), F('a', 'المبلغ', 'money'), F('due', 'الميعاد', 'date'), F('done', 'اتحصلت', 'check'), F('note', 'ملاحظة', 'text')] },
-  { k: 'exp', n: 'المصروفات', i: 'out', flow: 'out', tab: 1, fields: [F('t', 'البند', 'text'), F('a', 'المبلغ', 'money'), F('k', 'النوع', 'select', { o: ['أدوات', 'مواصلات', 'أكل', 'نواقص المكتب', 'إعلانات', 'تاني'] }), F('dt', 'التاريخ', 'date')] },
+  { k: 'exp', n: 'المصروفات', i: 'out', flow: 'out', tab: 1, fields: [F('t', 'البند', 'text'), F('a', 'المبلغ', 'money'), F('by', 'مين صرف', 'text'), F('k', 'النوع', 'select', { o: ['أدوات', 'مواصلات', 'أكل', 'نواقص المكتب', 'إعلانات', 'تاني'] }), F('dt', 'التاريخ', 'date')] },
   { k: 'income', n: 'دخل تاني', i: 'in', flow: 'in', defer: 1, fields: [F('c', 'من مين', 'text'), F('s', 'الخدمة', 'text'), F('a', 'المبلغ الكلي', 'money'), F('col', 'المحصّل دلوقتي', 'money'), F('dt', 'تاريخ التحصيل', 'date'), F('due', 'ميعاد باقي الفلوس', 'date'), F('rest', 'الباقي اتحصل', 'check'), F('by', 'مين نفّذ', 'text')] },
   { k: 'dels', n: 'التسليمات', i: 'film', fields: [F('c', 'العميل', 'link', { to: 'clients' }), F('t', 'الريل', 'text'), F('at', 'التاريخ', 'date')] },
   { k: 'sched', n: 'الجدول', i: 'cal', fields: [F('c', 'العميل', 'text'), F('k', 'نوع الحجز', 'select', { o: ['حجز عادي', 'عميل استثنائي'], map: { n: 'حجز عادي', x: 'عميل استثنائي' } }), F('dt', 'اليوم', 'date'), F('t', 'الوقت', 'text')] },
@@ -556,31 +556,46 @@ function vaultSet() {
 /* ---------- تسجيل سريع بالكلام (مجاني — مايك الكيبورد) ---------- */
 const clientLinkOf = s => s.fields.find(f => f.t === 'link' && f.to === 'clients' && !f.off);
 let QC = null;
-function parseAmount(low) {
-  const dm = low.match(/\d{1,9}(?:\.\d+)?/g);
-  if (dm) { const n = dm.map(Number).filter(x => x > 0 && x < 1e9); if (n.length) return n[0]; }
+const _NUM = (() => {
   const units = { 'صفر': 0, 'واحد': 1, 'واحده': 1, 'اتنين': 2, 'إتنين': 2, 'اثنين': 2, 'تلاتة': 3, 'ثلاثة': 3, 'تلاته': 3, 'تلت': 3, 'اربعة': 4, 'أربعة': 4, 'اربعه': 4, 'ربع': 4, 'خمسة': 5, 'خمسه': 5, 'خمس': 5, 'ستة': 6, 'سته': 6, 'ست': 6, 'سبعة': 7, 'سبعه': 7, 'سبع': 7, 'تمانية': 8, 'ثمانية': 8, 'تمنية': 8, 'تمن': 8, 'تسعة': 9, 'تسعه': 9, 'تسع': 9, 'عشرة': 10, 'عشره': 10, 'عشر': 10 };
   const tens = { 'عشرين': 20, 'تلاتين': 30, 'ثلاثين': 30, 'اربعين': 40, 'أربعين': 40, 'خمسين': 50, 'ستين': 60, 'سبعين': 70, 'تمانين': 80, 'ثمانين': 80, 'تسعين': 90 };
   const hund = { 'مية': 100, 'ميه': 100, 'مئة': 100, 'ميتين': 200, 'متين': 200, 'مئتين': 200, 'تلتمية': 300, 'تلتميه': 300, 'تلاتمية': 300, 'تلاتميه': 300, 'ثلاثمائة': 300, 'ربعمية': 400, 'اربعمية': 400, 'خمسمية': 500, 'خمسميه': 500, 'خمسمائة': 500, 'ستمية': 600, 'سبعمية': 700, 'تمنمية': 800, 'تمنميه': 800, 'تسعمية': 900 };
   const scal = { 'الف': 1000, 'ألف': 1000, 'الفين': 2000, 'ألفين': 2000, 'تلتالاف': 3000, 'خمستالاف': 5000, 'الاف': 1000, 'آلاف': 1000, 'الآف': 1000, 'مليون': 1000000, 'مليونين': 2000000 };
-  const ws = low.split(/[\s،.,]+/).filter(Boolean);
   const ALL = { ...units, ...tens, ...hund, ...scal };
   const CAND = Object.keys(ALL).sort((a, b) => b.length - a.length);
-  let total = 0, found = false, pendK = 0;
-  ws.forEach(w0 => {
-    let w = w0;
-    if (w.length > 2 && (w[0] === 'و') && ALL[w] == null) w = w.slice(1);
+  return { ALL, CAND };
+})();
+function amountGroups(low) {
+  const { ALL, CAND } = _NUM;
+  const toks = String(low).split(/[\s،.,]+/).filter(Boolean);
+  const out = []; let total = 0, pendK = 0, has = false;
+  const flush = () => { total += pendK; if (has && total > 0) out.push(total); total = 0; pendK = 0; has = false; };
+  toks.forEach(w0 => {
+    const dm = w0.match(/\d{1,9}(?:\.\d+)?/);
+    if (dm) { flush(); const n = parseFloat(dm[0]); if (n > 0 && n < 1e9) out.push(n); return; }
+    let w = w0; if (w.length > 2 && w[0] === 'و' && ALL[w] == null) w = w.slice(1);
     if (!w || w === 'و') return;
-    let v = units[w] != null ? units[w] : tens[w] != null ? tens[w] : hund[w] != null ? hund[w] : scal[w] != null ? scal[w] : null;
+    let v = ALL[w];
     if (v == null && w.length > 2) { const cw = CAND.find(k => k.length >= 3 && w.includes(k)); if (cw) v = ALL[cw]; }
-    if (v == null) return;
-    found = true;
-    if (scal[w] != null && pendK > 0 && pendK < v) { total += pendK * v; pendK = 0; }
-    else if (v >= 1000) { total += (pendK || 1) * v; pendK = 0; }
-    else { pendK += v; }
+    if (v == null) { flush(); return; }
+    has = true;
+    if (v >= 1000) { if (pendK > 0 && pendK < v) { total += pendK * v; pendK = 0; } else { total += (pendK || 1) * v; pendK = 0; } }
+    else pendK += v;
   });
-  total += pendK;
-  return found && total > 0 ? total : null;
+  flush();
+  return out;
+}
+function parseAmount(low) { const g = amountGroups(low); return g.length ? g[0] : null; }
+function stripNums(text) {
+  const { ALL, CAND } = _NUM;
+  return String(text).split(/(\s+)/).map(tok => {
+    if (/^\s+$/.test(tok)) return tok;
+    if (/\d/.test(tok)) return '';
+    const bare = (tok.length > 2 && tok[0] === 'و' && ALL[tok] == null) ? tok.slice(1) : tok;
+    if (ALL[bare] != null) return '';
+    if (bare.length >= 3 && CAND.find(k => k.length >= 3 && bare.includes(k))) return '';
+    return tok;
+  }).join('').replace(/\s+/g, ' ').trim();
 }
 function parseQuick(raw) {
   const text = enDigits(String(raw || '')).replace(/[ً-ٕـ]/g, '').replace(/\s+/g, ' ').trim(); if (!text) return null;
@@ -592,7 +607,7 @@ function parseQuick(raw) {
   const teamSec = CFG().sections.find(x => x.k === 'team');
   if (teamSec) recs('team').forEach(c => { const n = String((c.data[(titleF(teamSec) || {}).k] || c.data.n || '')).trim(); if (n.length >= 2 && low.includes(n.toLowerCase()) && n.length > empName.length) { emp = c; empName = n; } });
   const KW = {
-    exp: ['صرف', 'مصروف', 'مصاريف', 'اشتر', 'شريت', 'اتصرف', 'بنزين', 'سولار', 'فاتور', 'دفعت على', 'دفعت في', 'دفعت ثمن', 'جبت', 'خدت', 'مواصلات', 'اكل', 'أكل', 'غدا', 'ادوات', 'أدوات', 'اعلان', 'إعلان', 'ممول', 'بوست ممول'],
+    exp: ['صرف', 'مصروف', 'مصاريف', 'اشتريت', 'شريت', 'شراء', 'اتصرف', 'بنزين', 'سولار', 'فاتور', 'دفعت على', 'دفعت في', 'دفعت ثمن', 'جبت', 'مواصلات', 'اكل', 'أكل', 'غدا', 'ادوات', 'أدوات', 'اعلان', 'إعلان', 'ممول', 'بوست ممول'],
     income: ['دخل تاني', 'دخل اضافي', 'دخل إضافي', 'دخل من برا', 'شغل برا', 'خدمة برا', 'خدمه برا', 'مونتاج', 'تصوير', 'تصميم', 'جرافيك', 'موشن', 'لوجو', 'بوستر', 'فيديو لحد برا'],
     pays: ['دفع', 'حصل', 'حصّل', 'حصلت', 'قبض', 'قبضت', 'حوّل', 'حولت', 'سدد', 'اتحصل', 'جالي', 'قسط', 'مقدم', 'دفعة', 'العميل دفع', 'فلوس من'],
     dels: ['سلم', 'سلّم', 'تسليم', 'سلمت', 'نزلت ريل', 'نزلت فيديو', 'ريل ل', 'فيديو ل', 'ريلز', 'تسليمة', 'خلصت ريل'],
@@ -605,37 +620,66 @@ function parseQuick(raw) {
   const score = {};
   Object.keys(KW).forEach(k => { score[k] = KW[k].reduce((n, w) => n + (low.includes(w) ? 1 : 0), 0); });
   CFG().sections.forEach(s => { const nm = String(s.n || '').toLowerCase().trim(); if (nm.length >= 3 && low.includes(nm)) score[s.k] = (score[s.k] || 0) + 3; });
+  if (/عميل جديد|كلاينت جديد|ضيف عميل|اضف عميل|عميل اسمه/.test(low)) score.clients = (score.clients || 0) + 5;
+  if (/دخل تاني|دخل اضافي|دخل إضافي|شغل برا|خدمة برا|خدمه برا/.test(low)) score.income = (score.income || 0) + 5;
   if (emp) score.wd = (score.wd || 0) + 1;
   let key = null, best = 0;
   Object.keys(score).forEach(k => { if (score[k] > best && SEC(k)) { best = score[k]; key = k; } });
   if (!key) { if (emp && amount != null) key = 'wd'; else if (client && amount != null) key = 'pays'; else if (amount != null) key = 'exp'; else if (client) key = 'notes'; else key = 'notes'; }
   const s = SEC(key); if (!s) return null;
-  const mf = fOf(s, 'money'), lf = clientLinkOf(s), tlf = (s.fields.find(f => f.t === 'link' && f.to === 'team' && !f.off)), df = fOf(s, 'date'), cf = fOf(s, 'check');
+  const moneyFields = s.fields.filter(f => f.t === 'money' && !f.off);
+  const mf = moneyFields[0], lf = clientLinkOf(s), tlf = (s.fields.find(f => f.t === 'link' && f.to === 'team' && !f.off)), df = fOf(s, 'date'), cf = fOf(s, 'check');
   const textFields = s.fields.filter(f => f.t === 'text' && !f.off);
   const personF = textFields.find(f => /من|اسم|عميل|موظف|مين/.test(String(f.l || '')));
   const contentF = textFields.find(f => f !== personF) || (personF ? null : textFields[0]);
+  const amts = amountGroups(low);
+  const ajl = /اجل|أجل|الباقي|والباقي|باقي|فاضل|متبقى|متبقي|لسه معا|لسه عند|لسه ما|مدفعش|بالتقسيط|تقسيط/.test(low);
+  const paidW = /اخد|واخد|قبض|مقدم|عربون|استلم|دفعلي|دفعله|دفع مقدم|دفع نص|نص الفلوس/.test(low);
   const data = {};
-  if (mf && amount != null) data[mf.k] = amount;
   if (lf && client) data[lf.k] = client.id;
   if (tlf && emp) data[tlf.k] = emp.id;
   if (df) data[df.k] = today();
-  if (cf && (key === 'pays' || key === 'income')) data[cf.k] = true;
-  let desc = text;
-  if (amount != null) desc = desc.replace(new RegExp(String(amount), 'g'), '');
-  if (clientName) desc = desc.replace(new RegExp(clientName, 'g'), '');
-  if (empName) desc = desc.replace(new RegExp(empName, 'g'), '');
-  (KW[key] || []).forEach(w => { if (!/\s/.test(w)) desc = desc.replace(new RegExp(w, 'g'), ''); });
-  desc = desc.replace(/\bجنيه\b|\bجنيها\b|\bجنية\b|\bج\b|\bلـ|\bل |\bمن |\bعلى |\bعند |\bفي /g, ' ').replace(/\s+/g, ' ').trim();
-  if (key === 'clients') { const nf = textFields[0]; if (nf) data[nf.k] = (desc || text).slice(0, 60); }
+  if (s.defer) {
+    const fTotal = moneyFields[0], fCol = moneyFields[1];
+    let total = null, col = null, rest = true;
+    if (amts.length >= 2) { total = Math.max(...amts); col = Math.min(...amts); rest = !(ajl || col < total); }
+    else if (amts.length === 1) { if (ajl && paidW) { col = amts[0]; total = amts[0]; rest = false; } else if (ajl) { total = amts[0]; col = 0; rest = false; } else { total = amts[0]; col = amts[0]; rest = true; } }
+    if (fTotal && total != null) data[fTotal.k] = total;
+    if (fCol && col != null) data[fCol.k] = col;
+    if (cf) data[cf.k] = rest;
+  } else {
+    if (mf && amount != null) data[mf.k] = amount;
+    if (cf && key === 'pays') data[cf.k] = true;
+  }
+  let spender = '';
+  if (key === 'exp') { const mm = text.match(/([^\s\d]{2,})\s+صرف/); if (mm && _NUM.ALL[mm[1]] == null && !/صرف|مصروف/.test(mm[1])) spender = mm[1]; }
+  let desc = stripNums(text);
+  if (clientName) desc = desc.split(clientName).join(' ');
+  if (empName) desc = desc.split(empName).join(' ');
+  if (spender) desc = desc.split(spender).join(' ');
+  const STOPW = /صرفت|صرف لـ|صرف |اصرف|اتصرف|دفعت|دفعلي|دفع لـ|دفع|اتحصل|حصّلت|حصلت|حصّل|حصل|قبضت|قبض|سلّمت|سلمت|نزلت|كلمت|اتكلمت|اشتريت|شريت|جبت|سحبت|سحب لـ|عميل جديد|كلاينت جديد|اسمها|اسمه|دخل تاني|دخل اضافي|دخل إضافي|اجل|أجل|والباقي|الباقي|باقي|فاضل|متبقى|متبقي|لسه|كله|نصه|مقدم|عربون|اخدت|واخد|استلمت|بالتقسيط|تقسيط|جنيه|جنيها|جنية|دفعة/g;
+  desc = desc.replace(STOPW, ' ').replace(/(^|\s)(لـ|ل|من|على|عند|في|بـ|ب)(\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
+  if (key === 'clients') {
+    const nf = textFields[0], phoneF = s.fields.find(f => f.t === 'phone' && !f.off), moneyF = s.fields.find(f => f.t === 'money' && !f.off);
+    const ph = (text.match(/\d{10,11}/) || [])[0];
+    if (phoneF && ph) data[phoneF.k] = ph;
+    const sub = amountGroups(low.split(ph || '\u0000').join(' '));
+    if (moneyF && sub.length) data[moneyF.k] = Math.max(...sub);
+    let nm = (text.match(/اسمه[اا]?\s+(\S+(?:\s+\S+)?)/) || text.match(/عميل جديد\s+(\S+(?:\s+\S+)?)/) || text.match(/كلاينت جديد\s+(\S+(?:\s+\S+)?)/) || [])[1] || desc;
+    nm = String(nm).replace(/تليفون\S*|رقم\S*|اشتراك\S*|\d+/g, '').replace(/\s+/g, ' ').trim();
+    if (nf) data[nf.k] = (nm || text).slice(0, 60);
+  }
   else {
-    if (clientName && !lf && personF) data[personF.k] = clientName;
+    const pName = clientName || empName || spender;
+    if (pName && !lf && !tlf && personF) data[personF.k] = pName;
     if (contentF) data[contentF.k] = (desc || s.n).slice(0, 80);
     else if (personF && !data[personF.k]) data[personF.k] = (desc || s.n).slice(0, 80);
+    if (key === 'exp') { const sf = s.fields.find(f => f.t === 'select' && !f.off); if (sf && sf.o) { let tp = null; if (/بنزين|سولار|مواصلات|تاكسي|اوبر|أوبر|انتقال/.test(low)) tp = 'مواصلات'; else if (/اكل|أكل|غدا|فطار|عشا|مطعم|قهوة|قهوه/.test(low)) tp = 'أكل'; else if (/اعلان|إعلان|ممول|بوست/.test(low)) tp = 'إعلانات'; else if (/ادوات|أدوات|اداة|أداة/.test(low)) tp = 'أدوات'; if (tp && sf.o.includes(tp)) data[sf.k] = tp; } }
   }
-  return { key, s, data, client, clientName, emp, empName, amount, raw: text };
+  return { key, s, data, client, clientName, emp, empName, amount, amts, ajl, raw: text };
 }
 function quickCapture() {
-  sheet('تسجيل سريع', '<p class="mu sm">دوس زرار التسجيل واتكلم عادي، والسيستم هيفرّغ كلامك ويحطّه في مكانه. أمثلة:<br>«صرفت ٥٠ بنزين» · «أحمد دفع ٣٠٠» · «سلّمت ريل لسارة» · «عميل جديد اسمه كريم».</p>' +
+  sheet('تسجيل سريع', '<p class="mu sm">دوس زرار التسجيل واتكلم عادي، والسيستم هيفرّغ كلامك ويحطّه في مكانه. أمثلة:<br>«صرفت ٥٠ بنزين» · «أحمد دفع ٣٠٠» · «دخل تاني تصميم لوجو بألفين اخدت ألف والباقي أجل» · «محمد صرف مية مواصلات» · «عميل جديد اسمه كريم تليفونه ٠١٠١٢٣٤٥٦٧٨».</p>' +
     '<button class="btn" style="width:100%;margin-bottom:10px;font-size:16px;padding:14px" onclick="micToggle(this)">' + ico('phone', 18) + ' اضغط وسجّل بصوتك</button>' +
     '<div class="fld"><textarea id="qc_t" rows="3" placeholder="أو اكتبها هنا…" style="font-size:17px"></textarea></div>' +
     '<p class="mu sm">أول مرة بس محتاج نت عشان يحمّل محرّك التفريغ، وبعدها بيشتغل من غير تكلفة.</p>', 'افهم', () => { const t = $('qc_t').value.trim(); const p = parseQuick(t); if (!p) return toast('سجّل أو اكتب حاجة الأول'); quickConfirm(p); });
@@ -643,9 +687,16 @@ function quickCapture() {
 }
 function quickConfirm(p) {
   QC = p; const s = p.s;
-  const rows = s.fields.filter(f => !f.off && p.data[f.k] != null && p.data[f.k] !== '').map(f => '<div class="kv"><span>' + esc(f.l) + '</span><b>' + esc(f.t === 'link' ? linkName(f, p.data[f.k]) : showVal(f, p.data[f.k])) + '</b></div>').join('');
+  let deferTop = '';
+  if (s.defer) {
+    const mfs = s.fields.filter(f => f.t === 'money' && !f.off), cf = fOf(s, 'check');
+    const total = +p.data[(mfs[0] || {}).k] || 0, col = (mfs[1] && p.data[mfs[1].k] != null && p.data[mfs[1].k] !== '') ? (+p.data[mfs[1].k] || 0) : total, rem = Math.max(0, total - col), paid = cf && p.data[cf.k];
+    deferTop = '<div class="big" style="margin-bottom:10px"><div class="k"><div class="l">المبلغ الكلي</div><div class="v num" style="font-size:18px">' + money(total) + '</div></div><div class="k"><div class="l">دفع دلوقتي</div><div class="v num ok" style="font-size:18px">' + money(col) + '</div></div><div class="k"><div class="l">باقي أجل</div><div class="v num" style="font-size:18px;color:' + (rem > 0 && !paid ? 'var(--warn)' : 'var(--mu)') + '">' + money(rem) + (rem > 0 && !paid ? '' : ' ✓') + '</div></div></div>';
+  }
+  const skip = s.defer ? s.fields.filter(f => f.t === 'money' || f.t === 'check').map(f => f.k) : [];
+  const rows = s.fields.filter(f => !f.off && !skip.includes(f.k) && p.data[f.k] != null && p.data[f.k] !== '').map(f => '<div class="kv"><span>' + esc(f.l) + '</span><b>' + esc(f.t === 'link' ? linkName(f, p.data[f.k]) : showVal(f, p.data[f.k])) + '</b></div>').join('');
   const warn = clientLinkOf(s) && !p.client ? '<p class="mu sm" style="color:var(--warn);margin:8px 2px 0">⚠ مش لاقي عميل بالاسم ده — دوس «عدّل» واختاره.</p>' : '';
-  sheet('تأكيد — ' + s.n, '<p class="mu sm">فهمت إنك عايز تضيف في «<b>' + esc(s.n) + '</b>»، راجعها:</p><div class="card" style="padding:4px 16px">' + (rows || '<div class="kv"><span>مفيش تفاصيل كفاية</span></div>') + '</div>' + warn +
+  sheet('تأكيد — ' + s.n, '<p class="mu sm">فهمت إنك عايز تضيف في «<b>' + esc(s.n) + '</b>»، راجعها:</p>' + deferTop + '<div class="card" style="padding:4px 16px">' + (rows || '<div class="kv"><span>مفيش تفاصيل كفاية</span></div>') + '</div>' + warn +
     '<button class="btn g" style="width:100%;margin-top:12px" onclick="quickSave()">' + ico('check', 18) + ' تمام احفظها</button>' +
     '<button class="btn" style="width:100%;margin-top:8px" onclick="quickEdit()">' + ico('gear', 17) + ' عدّل الخانات الأول</button>' +
     '<button class="btn g" style="width:100%;margin-top:8px" onclick="quickCapture()">' + ico('r', 17) + ' لأ، سجّل تاني</button>', 'إلغاء', () => { QC = null; closeSheet(); });
