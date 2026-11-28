@@ -199,7 +199,7 @@ body.sh #shade{opacity:1;pointer-events:auto}body.sh #sheet{transform:none}
 'use strict';
 /* OFFGRID — أبلكيشن الآيفون
    كل جهاز بيحفظ عنده الأول (يشتغل من غير نت)، وأول ما يلقط نت بيرفع اللي اتسجل ويجيب اللي الأجهزة التانية ضافته */
-const SB_URL = 'https://inucitipqkixhcxrpufp.supabase.co', SB_KEY = 'sb_publishable_MtF1Nj_93rVB-ouSvuRi5w_dQOUzFIA', DOMAIN = 'offgrid.local', VER = '4.1';
+const SB_URL = 'https://inucitipqkixhcxrpufp.supabase.co', SB_KEY = 'sb_publishable_MtF1Nj_93rVB-ouSvuRi5w_dQOUzFIA', DOMAIN = 'offgrid.local', VER = '4.3';
 let PUB = null; const IMGC = new Map();
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -247,7 +247,7 @@ const DEF = { v: 1, sections: [
   { k: 'clients', n: 'العملاء', i: 'users', tab: 1, fields: [F('n', 'الاسم', 'text'), F('p', 'التليفون', 'phone'), F('t', 'قيمة الاشتراك', 'money'), F('r', 'عدد الريلز', 'number'), F('st', 'بداية الاشتراك', 'date'), F('plan', 'المدة بالشهور', 'number')], sub: { start: 'st', months: 'plan' }, goal: { field: 'r', from: 'dels', label: 'الريلز' } },
   { k: 'pays', n: 'الدفعات', i: 'in', flow: 'in', tab: 1, fields: [F('c', 'العميل', 'link', { to: 'clients' }), F('a', 'المبلغ', 'money'), F('due', 'الميعاد', 'date'), F('done', 'اتحصلت', 'check'), F('note', 'ملاحظة', 'text')] },
   { k: 'exp', n: 'المصروفات', i: 'out', flow: 'out', tab: 1, fields: [F('t', 'البند', 'text'), F('a', 'المبلغ', 'money'), F('k', 'النوع', 'select', { o: ['أدوات', 'مواصلات', 'أكل', 'نواقص المكتب', 'إعلانات', 'تاني'] }), F('dt', 'التاريخ', 'date')] },
-  { k: 'income', n: 'دخل تاني', i: 'in', flow: 'in', fields: [F('c', 'من مين', 'text'), F('s', 'الخدمة', 'text'), F('a', 'المبلغ', 'money'), F('dt', 'التاريخ', 'date'), F('by', 'مين نفّذ', 'text')] },
+  { k: 'income', n: 'دخل تاني', i: 'in', flow: 'in', defer: 1, fields: [F('c', 'من مين', 'text'), F('s', 'الخدمة', 'text'), F('a', 'المبلغ الكلي', 'money'), F('col', 'المحصّل دلوقتي', 'money'), F('dt', 'تاريخ التحصيل', 'date'), F('due', 'ميعاد باقي الفلوس', 'date'), F('rest', 'الباقي اتحصل', 'check'), F('by', 'مين نفّذ', 'text')] },
   { k: 'dels', n: 'التسليمات', i: 'film', fields: [F('c', 'العميل', 'link', { to: 'clients' }), F('t', 'الريل', 'text'), F('at', 'التاريخ', 'date')] },
   { k: 'sched', n: 'الجدول', i: 'cal', fields: [F('c', 'العميل', 'text'), F('k', 'نوع الحجز', 'select', { o: ['حجز عادي', 'عميل استثنائي'], map: { n: 'حجز عادي', x: 'عميل استثنائي' } }), F('dt', 'اليوم', 'date'), F('t', 'الوقت', 'text')] },
   { k: 'tasks', n: 'المهام', i: 'check', fields: [F('t', 'المهمة', 'text'), F('e', 'الموظف', 'link', { to: 'team' }), F('d', 'الميعاد', 'date'), F('done', 'اتعملت', 'check')] },
@@ -430,7 +430,9 @@ function monthCalc(m) {
     fixed += v; add('fixed', c.id, nm, 'اشتراك ' + plan + ' شهور (الشهر ' + (k + 1) + ' من ' + plan + '): (' + fm(a.total) + disc + ' − مقدم ' + fm(pp) + ' − مؤخر ' + fm(po) + ') ÷ ' + plan, v, { cid: c.id });
   });
   CFG().sections.forEach(s => {
-    if (!s.flow) return; const mf = fOf(s, 'money'); if (!mf) return;
+    if (!s.flow) return;
+    if (s.defer) { recs(s.k).forEach(r => { const d = r.data, total = +d.a || 0, col = (d.col === '' || d.col == null) ? total : (+d.col || 0), nm = d.s || d.c || s.n; const cdt = String(d.dt || r.at || '').slice(0, 7); if (col > 0 && cdt === m) { cash += col; other += col; by[s.k] = (by[s.k] || 0) + col; add('other', r.id, nm, s.n + ' · محصّل', col); } const rem = Math.max(0, total - col); if (rem > 0 && d.rest) { const rdt = String(d.restAt || d.due || d.dt || '').slice(0, 7); if (rdt === m) { cash += rem; other += rem; by[s.k] = (by[s.k] || 0) + rem; add('other', r.id, nm, s.n + ' · باقي اتحصل', rem); } } }); return; }
+    const mf = fOf(s, 'money'); if (!mf) return;
     const lf = ss && s.flow === 'in' ? s.fields.find(f => f.t === 'link' && f.to === ss.k && !f.off) : null;
     recs(s.k).forEach(r => {
       if (!counted(s, r)) return; const md = moneyDate(s, r).slice(0, 7), v = +r.data[mf.k] || 0; if (md !== m) return;
@@ -551,6 +553,88 @@ function vaultSet() {
     });
 }
 
+/* ---------- تسجيل سريع بالكلام (مجاني — مايك الكيبورد) ---------- */
+const clientLinkOf = s => s.fields.find(f => f.t === 'link' && f.to === 'clients' && !f.off);
+let QC = null;
+function parseQuick(raw) {
+  const text = enDigits(String(raw || '')).replace(/[ً-ٕـ]/g, '').trim(); if (!text) return null;
+  const low = text.toLowerCase();
+  const nums = (text.match(/\d{1,7}(?:\.\d+)?/g) || []).map(Number).filter(n => n > 0 && n < 1e7);
+  const amount = nums.length ? nums[0] : null;
+  let client = null, clientName = '';
+  recs('clients').forEach(c => { const n = String(c.data.n || '').trim(); if (n.length >= 2 && low.includes(n.toLowerCase()) && n.length > clientName.length) { client = c; clientName = n; } });
+  const has = (...w) => w.some(x => low.includes(x));
+  let key = null;
+  if (has('صرف', 'مصروف', 'اشتر', 'اتصرف', 'بنزين', 'فاتورة', 'دفعت على', 'دفعت في', 'جبت')) key = 'exp';
+  else if (has('سلم', 'سلّم', 'تسليم', 'ريل', 'فيديو', 'ريلز', 'نزلت')) key = 'dels';
+  else if (has('سحب', 'سحبت')) key = 'wd';
+  else if (has('عميل جديد', 'كلاينت جديد', 'ضيف عميل', 'اضف عميل', 'عميل اسمه', 'كلاينت اسمه')) key = 'clients';
+  else if (has('دفع', 'حصل', 'حصّل', 'قبض', 'حوّل', 'سدد', 'اتحصل', 'جالي')) key = 'pays';
+  else if (has('كلمت', 'اتصلت', 'ملاحظة', 'مكالمة', 'ملاحظه', 'رد', 'مردش')) key = 'notes';
+  if (!key) key = client && amount != null ? 'pays' : amount != null ? 'exp' : 'notes';
+  const s = SEC(key); if (!s) return null;
+  const mf = fOf(s, 'money'), lf = clientLinkOf(s), tf = titleF(s), df = fOf(s, 'date'), cf = fOf(s, 'check'), nf = s.fields.find(f => f.t === 'text' && !f.off);
+  const data = {};
+  if (mf && amount != null) data[mf.k] = amount;
+  if (lf && client) data[lf.k] = client.id;
+  if (df) data[df.k] = today();
+  if (cf && key === 'pays') data[cf.k] = true;
+  if (key === 'clients' && nf) { let nm = text.replace(/عميل جديد|كلاينت جديد|ضيف عميل|اضف عميل|اسمها|اسمه/g, '').trim(); data[nf.k] = (nm || text).slice(0, 60); }
+  else if (tf && tf.t !== 'link') { let d = text; if (amount != null) d = d.replace(String(amount), ''); if (clientName) d = d.replace(clientName, ''); d = d.replace(/\bجنيه\b|\bجنيها\b|\bج\b|\bلـ|\bل |\bمن |\bعلى |\bعند /g, '').replace(/\s+/g, ' ').trim(); data[tf.k] = d.slice(0, 80) || s.n; }
+  return { key, s, data, client, clientName, amount, raw: text };
+}
+function quickCapture() {
+  sheet('تسجيل سريع', '<p class="mu sm">دوس زرار التسجيل واتكلم عادي، والسيستم هيفرّغ كلامك ويحطّه في مكانه. أمثلة:<br>«صرفت ٥٠ بنزين» · «أحمد دفع ٣٠٠» · «سلّمت ريل لسارة» · «عميل جديد اسمه كريم».</p>' +
+    '<button class="btn" style="width:100%;margin-bottom:10px;font-size:16px;padding:14px" onclick="micToggle(this)">' + ico('phone', 18) + ' اضغط وسجّل بصوتك</button>' +
+    '<div class="fld"><textarea id="qc_t" rows="3" placeholder="أو اكتبها هنا…" style="font-size:17px"></textarea></div>' +
+    '<p class="mu sm">أول مرة بس محتاج نت عشان يحمّل محرّك التفريغ، وبعدها بيشتغل من غير تكلفة.</p>', 'افهم', () => { const t = $('qc_t').value.trim(); const p = parseQuick(t); if (!p) return toast('سجّل أو اكتب حاجة الأول'); quickConfirm(p); });
+  setTimeout(() => { const e = $('qc_t'); if (e) e.focus(); }, 300);
+}
+function quickConfirm(p) {
+  QC = p; const s = p.s;
+  const rows = s.fields.filter(f => !f.off && p.data[f.k] != null && p.data[f.k] !== '').map(f => '<div class="kv"><span>' + esc(f.l) + '</span><b>' + esc(f.t === 'link' ? linkName(f, p.data[f.k]) : showVal(f, p.data[f.k])) + '</b></div>').join('');
+  const warn = clientLinkOf(s) && !p.client ? '<p class="mu sm" style="color:var(--warn);margin:8px 2px 0">⚠ مش لاقي عميل بالاسم ده — دوس «عدّل» واختاره.</p>' : '';
+  sheet('تأكيد — ' + s.n, '<p class="mu sm">فهمت إنك عايز تضيف في «<b>' + esc(s.n) + '</b>»، راجعها:</p><div class="card" style="padding:4px 16px">' + (rows || '<div class="kv"><span>مفيش تفاصيل كفاية</span></div>') + '</div>' + warn +
+    '<button class="btn g" style="width:100%;margin-top:12px" onclick="quickSave()">' + ico('check', 18) + ' تمام احفظها</button>' +
+    '<button class="btn" style="width:100%;margin-top:8px" onclick="quickEdit()">' + ico('gear', 17) + ' عدّل الخانات الأول</button>' +
+    '<button class="btn g" style="width:100%;margin-top:8px" onclick="quickCapture()">' + ico('r', 17) + ' لأ، سجّل تاني</button>', 'إلغاء', () => { QC = null; closeSheet(); });
+}
+function quickSave() { if (!QC) return; const p = QC; const tf = titleF(p.s); if (tf && (p.data[tf.k] == null || p.data[tf.k] === '')) return quickEdit(); saveRec(p.key, nid(), p.data); QC = null; closeSheet(); render(); toast('اتسجل في ' + p.s.n + ' ✓'); }
+function quickEdit() {
+  if (!QC) return; const p = QC; QC = null; closeSheet(); editRec(p.key);
+  setTimeout(() => { p.s.fields.filter(f => !f.off).forEach(f => { const el = $('f_' + f.k); if (!el || p.data[f.k] == null || p.data[f.k] === '') return;
+    if (f.t === 'check') { if (p.data[f.k]) el.classList.add('on'); } else if (f.t === 'select') { el.dataset.v = p.data[f.k]; el.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.textContent === p.data[f.k])); } else el.value = p.data[f.k]; }); }, 140);
+}
+
+/* ---------- مايك جوه الأبلكيشن + تفريغ صوت محلي مجاني (Whisper) ---------- */
+let REC = null, RECCHUNKS = [], ASR = null, ASRLOAD = null;
+async function loadASR() {
+  if (ASR) return ASR;
+  if (!ASRLOAD) ASRLOAD = (async () => { const m = await import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2'); m.env.allowLocalModels = false; ASR = await m.pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny'); return ASR; })();
+  return ASRLOAD;
+}
+async function blobToAudio(blob) {
+  const ab = await blob.arrayBuffer(), AC = window.AudioContext || window.webkitAudioContext, ac = new AC();
+  const buf = await ac.decodeAudioData(ab), d = buf.getChannelData(0), ratio = buf.sampleRate / 16000, len = Math.floor(d.length / ratio), out = new Float32Array(len);
+  for (let i = 0; i < len; i++) out[i] = d[Math.floor(i * ratio)] || 0;
+  try { ac.close(); } catch (e) { /* */ } return out;
+}
+async function micToggle(btn) {
+  if (REC && REC.state === 'recording') { REC.stop(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true }); RECCHUNKS = []; REC = new MediaRecorder(stream);
+    REC.ondataavailable = e => { if (e.data.size) RECCHUNKS.push(e.data); };
+    REC.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop()); const ta = $('qc_t'); if (!ta) return;
+      btn.textContent = ''; btn.insertAdjacentHTML('beforeend', ico('spark', 18) + ' بفرّغ الصوت…'); btn.disabled = true; btn.style.background = '';
+      try { const blob = new Blob(RECCHUNKS); if (blob.size) { const audio = await blobToAudio(blob); const asr = await loadASR(); const out = await asr(audio, { language: 'arabic', task: 'transcribe' }); const txt = String((out && out.text) || '').trim(); if (txt) ta.value = (ta.value ? ta.value.trim() + ' ' : '') + txt; else toast('مسمعتش كلام واضح — جرّب تاني'); } }
+      catch (e) { toast('مش قادر أفرّغ الصوت — تأكد من النت أول مرة، أو اكتبها'); }
+      btn.disabled = false; btn.innerHTML = ico('phone', 18) + ' اضغط وسجّل بصوتك'; ta.focus();
+    };
+    REC.start(); btn.innerHTML = '● جاري التسجيل… دوس لإيقاف'; btn.style.background = 'var(--bad)';
+  } catch (e) { toast('مش قادر أفتح المايك — اسمح للأبلكيشن يستخدم المايك من إعدادات التليفون'); }
+}
+
 /* ---------- الرئيسية ---------- */
 function homeHtml() {
   const m = VIEW.m, c = monthCalc(m), cs = CFG().sections.filter(s => !s.hidden);
@@ -558,10 +642,10 @@ function homeHtml() {
   cs.forEach(s => { const cf = fOf(s, 'check'), df = fOf(s, 'date'); if (cf && df) recs(s.k).forEach(r => { if (!r.data[cf.k] && r.data[df.k] && daysTo(r.data[df.k]) <= 3) alerts.push([daysTo(r.data[df.k]), s, r]); });
     if (s.sub) recs(s.k).forEach(r => { const e = subEnd(s, r); if (e && daysTo(e) <= 5) alerts.push([daysTo(e), s, r]); }); });
   alerts.sort((a, b) => a[0] - b[0]);
-  let pend = 0; cs.forEach(s => { const cf = fOf(s, 'check'), mf = fOf(s, 'money'); if (s.flow === 'in' && cf && mf) pend += sum(recs(s.k).filter(r => !r.data[cf.k]), r => r.data[mf.k]); });
+  let pend = 0; cs.forEach(s => { const cf = fOf(s, 'check'), mf = fOf(s, 'money'); if (s.defer) { pend += sum(recs(s.k).filter(r => !r.data.rest), r => Math.max(0, (+r.data.a || 0) - ((r.data.col === '' || r.data.col == null) ? (+r.data.a || 0) : (+r.data.col || 0)))); return; } if (s.flow === 'in' && cf && mf) pend += sum(recs(s.k).filter(r => !r.data[cf.k]), r => r.data[mf.k]); });
   const recent = [...ROWS.values()].filter(r => SEC(r.coll) && !SEC(r.coll).hidden).sort((a, b) => (b.at || '') < (a.at || '') ? -1 : 1).slice(0, 6);
   const inst = !navigator.standalone && /iphone|ipad/i.test(navigator.userAgent) && !window.matchMedia('(display-mode: standalone)').matches;
-  return vaultCard() + inboxCard() + (inst ? '<div id="inst" style="display:block"><b>نزّل الأبلكيشن على الشاشة الرئيسية</b>دوس على زرار المشاركة تحت في Safari وبعدين «إضافة إلى الشاشة الرئيسية». بعدها افتحه من الأيقونة.</div>' : '') +
+  return vaultCard() + '<button class="btn g" style="width:100%;margin-bottom:12px;font-size:16px;padding:14px" onclick="quickCapture()">' + ico('spark', 19) + ' تسجيل سريع بالكلام</button>' + inboxCard() + (inst ? '<div id="inst" style="display:block"><b>نزّل الأبلكيشن على الشاشة الرئيسية</b>دوس على زرار المشاركة تحت في Safari وبعدين «إضافة إلى الشاشة الرئيسية». بعدها افتحه من الأيقونة.</div>' : '') +
     '<div class="month"><button onclick="mv(-1)" aria-label="الشهر اللي فات">' + ico('r', 18) + '</button><b>' + mName(m) + '</b><button onclick="mv(1)" aria-label="الشهر الجاي">' + ico('l', 18) + '</button></div>' +
     '<div class="big"><div class="k w" onclick="calcInfo(\'net\')"><div class="l">صافي الدخل الشهري <span style="opacity:.7;font-size:11.5px">· الدخل الثابت − المصروفات (من غير المقدم والمؤخر)</span></div><div class="v num ' + (c.net < 0 ? 'bad' : '') + '">' + money(c.net) + '</div></div>' +
     '<div class="k" onclick="calcInfo(\'fixed\')"><div class="l">دخل ثابت</div><div class="v num ok">' + money(c.fixed) + '</div>' + (c.other ? '<div class="mu sm">+ دخل تاني ' + money(c.other) + '</div>' : '') + '</div><div class="k" onclick="calcInfo(\'out\')"><div class="l">اللي اتصرف</div><div class="v num bad">' + money(c.out) + '</div></div>' +
@@ -597,7 +681,7 @@ function quickAdd() {
   if (VIEW.tab === 'week') return wkAdd(today() < (VIEW.w || '') ? VIEW.w : today());
   const s = SEC(VIEW.tab); if (s) return editRec(s.k);
   const cs = CFG().sections.filter(x => !x.hidden);
-  sheet('تضيف إيه؟', '<div class="grid">' + cs.map(x => '<button class="tile" onclick="editRec(\'' + x.k + '\')"><span class="ic">' + ico(x.i, 26) + '</span>' + esc(x.n) + '</button>').join('') + '</div>');
+  sheet('تضيف إيه؟', '<button class="btn g" style="width:100%;margin-bottom:12px;font-size:16px;padding:13px" onclick="quickCapture()">' + ico('spark', 19) + ' تسجيل سريع بالكلام</button><div class="grid">' + cs.map(x => '<button class="tile" onclick="editRec(\'' + x.k + '\')"><span class="ic">' + ico(x.i, 26) + '</span>' + esc(x.n) + '</button>').join('') + '</div>');
 }
 function fieldHtml(f, v) {
   const id = 'f_' + f.k, lab = '<label>' + esc(f.l) + '</label>';
@@ -632,9 +716,11 @@ function saveForm(k, id) {
 function askDel(id) {
   sheet('تمسح دي؟', '<p class="mu">هتتمسح من كل الأجهزة.</p><button class="btn r" style="width:100%" onclick="delRec(\'' + id + '\');closeSheet();render();toast(\'اتمسح\')">أيوه امسح</button>', 'رجوع', () => { const r = ROWS.get(id); r ? openRec(id) : closeSheet(); });
 }
+function collectRest(id) { const r = ROWS.get(id); if (!r) return; const d = clone(r.data); d.rest = true; d.restAt = today(); saveRec(r.coll, id, d); toast('اتحصل الباقي ✓'); render(); openRec(id); }
 function openRec(id) {
   const r = ROWS.get(id); if (!r) return; const s = SEC(r.coll); if (!s) return; const d = r.data;
   let h = '<div class="card" style="padding:4px 16px">' + s.fields.filter(f => !f.off && d[f.k] != null && d[f.k] !== '').map(f => '<div class="kv"><span>' + esc(f.l) + '</span><b' + (f.t === 'phone' ? ' class="en"' : '') + '>' + (f.t === 'phone' ? '<a href="tel:' + esc(d[f.k]) + '" style="color:var(--ac2)">' + esc(d[f.k]) + '</a>' : esc(showVal(f, d[f.k]))) + '</b></div>').join('') + '</div>';
+  if (s.defer) { const total = +d.a || 0, col = (d.col === '' || d.col == null) ? total : (+d.col || 0), rem = Math.max(0, total - col); h += '<div class="big"><div class="k"><div class="l">المبلغ الكلي</div><div class="v num" style="font-size:19px">' + money(total) + '</div></div><div class="k"><div class="l">المحصّل</div><div class="v num ok" style="font-size:19px">' + money(col) + '</div></div>' + (rem > 0 ? '<div class="k w" style="background:var(--card);border-color:var(--line)"><div class="l">باقي أجل' + (d.rest ? ' (اتحصل)' : d.due ? ' · ميعاده ' + dshort(d.due) : '') + '</div><div class="v num" style="font-size:20px;color:var(--warn)">' + money(rem) + '</div></div>' : '') + '</div>' + (rem > 0 && !d.rest ? '<button class="btn g" style="width:100%;margin-bottom:12px" onclick="collectRest(\'' + id + '\')">' + ico('check', 18) + ' حصّلت الباقي</button>' : ''); }
   const a = acct(s, r);
   if (a && linked(s, r).some(x => x.s.flow === 'in')) h += '<div class="big"><div class="k"><div class="l">المتفق عليه' + (a.pct ? ' بعد خصم ' + fm(a.pct) + '%' : '') + '</div><div class="v num" style="font-size:20px">' + money(a.total) + '</div></div><div class="k"><div class="l">اتدفع</div><div class="v num ok" style="font-size:20px">' + money(a.paid) + '</div></div>' + (a.left ? '<div class="k w" style="background:var(--card);border-color:var(--line)"><div class="l">الباقي</div><div class="v num" style="font-size:22px;color:var(--warn)">' + money(a.left) + '</div></div>' : '') + '</div>';
   if (s.goal) { const need = +d[s.goal.field] || 0, got = recs(s.goal.from).filter(x => Object.values(x.data).indexOf(r.id) >= 0).length; if (need) h += '<div class="card"><div class="row" style="justify-content:space-between"><span>' + esc(s.goal.label) + '</span><b class="num">' + got + ' من ' + need + '</b></div><div class="prog"><i style="width:' + Math.min(100, got / need * 100) + '%"></i></div></div>'; }
@@ -1465,7 +1551,7 @@ const _quick0 = quickAdd;
 quickAdd = function () {
   if (VIEW.tab === 'week' || SEC(VIEW.tab)) return _quick0();
   const cs = CFG().sections.filter(x => !x.hidden && canAdd(x.k));
-  sheet('تضيف إيه؟', '<div class="grid">' + cs.map(x => '<button class="tile" onclick="editRec(\'' + x.k + '\')"><span class="ic">' + ico(x.i, 26) + '</span>' + esc(x.n) + '</button>').join('') + '</div>');
+  sheet('تضيف إيه؟', '<button class="btn g" style="width:100%;margin-bottom:12px;font-size:16px;padding:13px" onclick="quickCapture()">' + ico('spark', 19) + ' تسجيل سريع بالكلام</button><div class="grid">' + cs.map(x => '<button class="tile" onclick="editRec(\'' + x.k + '\')"><span class="ic">' + ico(x.i, 26) + '</span>' + esc(x.n) + '</button>').join('') + '</div>');
 };
 const _open0 = openRec;
 openRec = function (id) {
