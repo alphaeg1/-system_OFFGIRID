@@ -35,7 +35,7 @@ header h2{margin:0;font-size:30px;font-weight:800;flex:1;line-height:1.2}
 #sync i{width:8px;height:8px;border-radius:50%;background:var(--ok)}#sync.off i{background:var(--warn)}#sync.up i{background:var(--ac);animation:pu 1s infinite}#sync.err i{background:var(--bad)}
 @keyframes pu{50%{opacity:.3}}
 main{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:4px 16px calc(var(--sb) + 96px)}
-nav{position:fixed;left:10px;right:10px;bottom:calc(var(--sb) + 8px);display:flex;background:rgba(18,20,26,.80);backdrop-filter:blur(26px) saturate(1.5);-webkit-backdrop-filter:blur(26px) saturate(1.5);border:1px solid rgba(255,255,255,.09);border-radius:26px;padding:7px 6px;z-index:10;box-shadow:0 12px 36px rgba(0,0,0,.5);touch-action:none;user-select:none;-webkit-user-select:none}
+nav{position:fixed;left:10px;right:10px;bottom:min(calc(var(--sb) + 6px),14px);display:flex;background:rgba(18,20,26,.80);backdrop-filter:blur(26px) saturate(1.5);-webkit-backdrop-filter:blur(26px) saturate(1.5);border:1px solid rgba(255,255,255,.09);border-radius:26px;padding:7px 6px;z-index:10;box-shadow:0 12px 36px rgba(0,0,0,.5);touch-action:none;user-select:none;-webkit-user-select:none}
 nav button{flex:1;position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;font-weight:600;color:var(--mu);padding:7px 0;background:none;border:0;transition:color .28s,transform .28s}
 nav button.on{color:#fff;transform:translateY(-1px)}
 nav button svg{transition:transform .3s cubic-bezier(.34,1.4,.5,1)}
@@ -44,6 +44,7 @@ nav button.on svg{transform:scale(1.14)}
 .navlens{position:absolute;top:50%;left:0;width:74px;height:74px;border-radius:50%;transform:translate(-50%,-50%) scale(0);opacity:0;pointer-events:none;z-index:3;background:radial-gradient(circle at 38% 30%,rgba(255,255,255,.6),rgba(255,255,255,.14) 46%,rgba(255,255,255,0) 64%);box-shadow:inset 0 0 16px rgba(255,255,255,.4),0 0 22px rgba(255,255,255,.22);backdrop-filter:blur(2px) brightness(1.25);-webkit-backdrop-filter:blur(2px) brightness(1.25)}
 .navlens.go{animation:navlens .56s ease-out}
 .navlens.live{opacity:1;animation:none;transform:translate(-50%,-50%) scale(1.05);transition:left .07s linear}
+.m3{display:flex;gap:8px}.m3>div{flex:1;min-width:0}.m3>div>span{display:block;font-size:12px;color:var(--mu);margin:0 2px 5px}.m3 input{width:100%}.m3 .aj input{color:var(--warn);font-weight:700}
 @keyframes navlens{0%{transform:translate(-50%,-50%) scale(.2);opacity:0}28%{opacity:1}55%{transform:translate(-50%,-50%) scale(1.18)}100%{transform:translate(-50%,-50%) scale(.85);opacity:0}}
 #fab{position:fixed;left:18px;bottom:calc(var(--sb) + 76px);width:58px;height:58px;border-radius:50%;background:var(--ac);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 30px rgba(47,123,255,.45);z-index:11}
 #fab svg{width:28px;height:28px}
@@ -206,7 +207,7 @@ body.sh #shade{opacity:1;pointer-events:auto}body.sh #sheet{transform:none}
 'use strict';
 /* OFFGRID — أبلكيشن الآيفون
    كل جهاز بيحفظ عنده الأول (يشتغل من غير نت)، وأول ما يلقط نت بيرفع اللي اتسجل ويجيب اللي الأجهزة التانية ضافته */
-const SB_URL = 'https://inucitipqkixhcxrpufp.supabase.co', SB_KEY = 'sb_publishable_MtF1Nj_93rVB-ouSvuRi5w_dQOUzFIA', DOMAIN = 'offgrid.local', VER = '5.0';
+const SB_URL = 'https://inucitipqkixhcxrpufp.supabase.co', SB_KEY = 'sb_publishable_MtF1Nj_93rVB-ouSvuRi5w_dQOUzFIA', DOMAIN = 'offgrid.local', VER = '5.2';
 let PUB = null; const IMGC = new Map();
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -861,9 +862,32 @@ function editRec(k, id) {
   const s = SEC(k), r = id ? ROWS.get(id) : null, d = r ? r.data : {};
   const fs = s.fields.filter(f => !f.off);
   const lists = fs.filter(f => f.t === 'text').map(f => { const vs = [...new Set(recs(k).map(x => x.data[f.k]).filter(Boolean))].slice(0, 60); return '<datalist id="dl_' + f.k + '">' + vs.map(v => '<option value="' + esc(v) + '">').join('') + '</datalist>'; }).join('');
-  sheet((r ? 'تعديل ' : '') + s.n, fs.map(f => fieldHtml(f, r ? d[f.k] : (f.t === 'date' ? today() : '')) + (f.t === 'check' && r && d[f.k] ? '<div class="fld"><label>' + esc(f.l) + ' يوم</label><input id="f_' + f.k + 'At" type="date" value="' + esc(String(d[f.k + 'At'] || '').slice(0, 10)) + '"></div>' : '')).join('') + lists +
+  const mfs = s.defer ? fs.filter(f => f.t === 'money') : [], fT = mfs[0], fC = mfs[1], cfK = (fOf(s, 'check') || {}).k, deferMoney = s.defer && fT && fC;
+  let body = '';
+  fs.forEach(f => {
+    if (deferMoney && f.t === 'money') {
+      if (f !== fT) return; // الخانة التانية بتتعرض جوه الصف
+      const av = r ? (d[fT.k] == null ? '' : d[fT.k]) : '', cv = r ? (d[fC.k] == null ? '' : d[fC.k]) : '';
+      const jv = (av !== '' && av != null) ? Math.max(0, (+av || 0) - (+cv || 0)) : '';
+      const hd = 'oninput="defSync(\'' + fT.k + '\',\'' + fC.k + '\'';
+      body += '<div class="fld"><label>الفلوس</label><div class="m3">' +
+        '<div><span>المبلغ الكلي</span><input id="f_' + fT.k + '" type="number" inputmode="decimal" value="' + esc(av) + '" ' + hd + ')"></div>' +
+        '<div><span>استلمت</span><input id="f_' + fC.k + '" type="number" inputmode="decimal" value="' + esc(cv) + '" ' + hd + ',\'col\')"></div>' +
+        '<div class="aj"><span>آجل (الباقي)</span><input id="f_ajl" type="number" inputmode="decimal" value="' + esc(jv) + '" ' + hd + ',\'ajl\')"></div>' +
+        '</div></div>';
+      return;
+    }
+    if (deferMoney && f.k === cfK) return; // «الباقي اتحصل» بيتحسب لوحده من الآجل
+    body += fieldHtml(f, r ? d[f.k] : (f.t === 'date' ? today() : '')) + (f.t === 'check' && r && d[f.k] ? '<div class="fld"><label>' + esc(f.l) + ' يوم</label><input id="f_' + f.k + 'At" type="date" value="' + esc(String(d[f.k + 'At'] || '').slice(0, 10)) + '"></div>' : '');
+  });
+  sheet((r ? 'تعديل ' : '') + s.n, body + lists +
     (r ? '<button class="btn r" style="width:100%;margin-top:8px" onclick="askDel(\'' + id + '\')">' + ico('trash', 18) + ' مسح</button>' : ''), 'حفظ', () => saveForm(k, id));
   if (!r) setTimeout(() => { const f = $('shB').querySelector('input:not([type=date]),select'); if (f && f.tagName === 'INPUT') f.focus(); }, 350);
+}
+function defSync(tk, ck, src) {
+  const A = $('f_' + tk), C = $('f_' + ck), J = $('f_ajl'); if (!A || !C || !J) return;
+  const a = +A.value || 0, rnd = n => String(Math.max(0, Math.round(n * 100) / 100));
+  if (src === 'ajl') { C.value = rnd(a - (+J.value || 0)); } else { J.value = rnd(a - (+C.value || 0)); }
 }
 function saveForm(k, id) {
   const s = SEC(k), r = id ? ROWS.get(id) : null, d = r ? clone(r.data) : {};
@@ -874,6 +898,7 @@ function saveForm(k, id) {
     else if (f.t === 'money' || f.t === 'number' || f.t === 'percent') { const v = e.value.trim(); d[f.k] = v === '' ? '' : +v; }
     else d[f.k] = e.value.trim();
   });
+  if (s.defer) { const mfs = s.fields.filter(f => f.t === 'money' && !f.off), fT = mfs[0], fC = mfs[1]; if (fT && fC) { const total = +d[fT.k] || 0; let col = d[fC.k]; col = (col === '' || col == null) ? 0 : (+col || 0); d[fC.k] = col; const pm = Array.isArray(d.pm) ? d.pm.reduce((n, x) => n + (+x.a || 0), 0) : 0; d.rest = (total - col - pm) <= 0.5; } }
   const tf = titleF(s); if (tf && !d[tf.k]) return toast('اكتب ' + tf.l);
   saveRec(k, id || nid(), d); closeSheet(); render(); toast(id ? 'اتعدل ✓' : 'اتضاف ✓');
 }
@@ -1722,6 +1747,15 @@ const myP = () => (ME && !ME.admin && !ME.client) ? PERM(ME.id) : null;
 const _CFG0 = CFG;
 CFG = () => {
   let c = _CFG0(); const ps = c.sections.find(s => s.k === 'pays'); if (ps && !ps.fields.some(f => f.k === 'k')) c = Object.assign({}, c, { sections: c.sections.map(s => s === ps ? Object.assign({}, s, { fields: s.fields.slice(0, 2).concat([F('k', 'نوع الدفعة', 'select', { o: ['قسط', 'مقدم', 'مؤخر'] })], s.fields.slice(2)) }) : s) });
+  // ترقية قسم «الدخل التاني» القديم: يضيف خانة «استلمت» + «آجل» + ميعاد الباقي عشان الدفعات والتقسيط يشتغلوا
+  const inc = c.sections.find(s => s.k === 'income');
+  if (inc && (!inc.defer || !inc.fields.some(f => f.k === 'col'))) {
+    let nf = inc.fields.slice(); const hasK = k => nf.some(f => f.k === k), mi = nf.findIndex(f => f.t === 'money');
+    if (mi >= 0 && !hasK('col')) nf.splice(mi + 1, 0, F('col', 'استلمت', 'money'));
+    if (!hasK('due')) { const di = nf.findIndex(f => f.t === 'date'), due = F('due', 'ميعاد باقي الفلوس', 'date'); if (di >= 0) nf.splice(di + 1, 0, due); else nf.push(due); }
+    if (!hasK('rest')) nf.push(F('rest', 'الباقي اتحصل', 'check'));
+    c = Object.assign({}, c, { sections: c.sections.map(s => s === inc ? Object.assign({}, s, { defer: 1, fields: nf }) : s) });
+  }
   if (!c.sections.some(s => s.k === 'notes')) c = Object.assign({}, c, { sections: c.sections.concat([NOTES_SEC]) });
   const p = myP(); if (!p) return c;
   return Object.assign({}, c, { sections: c.sections.filter(s => (p.see || {})[s.k] && (!s.flow || p.money)).map(s => p.money ? s : Object.assign({}, s, { fields: s.fields.filter(f => f.t !== 'money'), goal: null })) });
