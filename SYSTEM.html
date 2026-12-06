@@ -35,9 +35,15 @@ header h2{margin:0;font-size:30px;font-weight:800;flex:1;line-height:1.2}
 #sync i{width:8px;height:8px;border-radius:50%;background:var(--ok)}#sync.off i{background:var(--warn)}#sync.up i{background:var(--ac);animation:pu 1s infinite}#sync.err i{background:var(--bad)}
 @keyframes pu{50%{opacity:.3}}
 main{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:4px 16px calc(var(--sb) + 96px)}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:rgba(21,21,25,.92);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:1px solid var(--line);padding:6px 4px calc(var(--sb) + 4px);z-index:10}
-nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--mu);padding:4px 0}
-nav button.on{color:var(--ac)}
+nav{position:fixed;left:10px;right:10px;bottom:calc(var(--sb) + 8px);display:flex;background:rgba(18,20,26,.80);backdrop-filter:blur(26px) saturate(1.5);-webkit-backdrop-filter:blur(26px) saturate(1.5);border:1px solid rgba(255,255,255,.09);border-radius:26px;padding:7px 6px;z-index:10;box-shadow:0 12px 36px rgba(0,0,0,.5)}
+nav button{flex:1;position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;font-weight:600;color:var(--mu);padding:7px 0;background:none;border:0;transition:color .28s,transform .28s}
+nav button.on{color:#fff;transform:translateY(-1px)}
+nav button svg{transition:transform .3s cubic-bezier(.34,1.4,.5,1)}
+nav button.on svg{transform:scale(1.14)}
+.navpill{position:absolute;top:5px;bottom:5px;left:0;width:0;border-radius:20px;background:linear-gradient(155deg,var(--ac),var(--ac2));opacity:.24;z-index:1;pointer-events:none;transition:left .34s cubic-bezier(.34,1.32,.5,1),width .34s cubic-bezier(.34,1.32,.5,1)}
+.navlens{position:absolute;top:50%;left:0;width:74px;height:74px;border-radius:50%;transform:translate(-50%,-50%) scale(0);opacity:0;pointer-events:none;z-index:3;background:radial-gradient(circle at 38% 30%,rgba(255,255,255,.6),rgba(255,255,255,.14) 46%,rgba(255,255,255,0) 64%);box-shadow:inset 0 0 16px rgba(255,255,255,.4),0 0 22px rgba(255,255,255,.22);backdrop-filter:blur(2px) brightness(1.25);-webkit-backdrop-filter:blur(2px) brightness(1.25)}
+.navlens.go{animation:navlens .56s ease-out}
+@keyframes navlens{0%{transform:translate(-50%,-50%) scale(.2);opacity:0}28%{opacity:1}55%{transform:translate(-50%,-50%) scale(1.18)}100%{transform:translate(-50%,-50%) scale(.85);opacity:0}}
 #fab{position:fixed;left:18px;bottom:calc(var(--sb) + 76px);width:58px;height:58px;border-radius:50%;background:var(--ac);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 30px rgba(47,123,255,.45);z-index:11}
 #fab svg{width:28px;height:28px}
 /* مكونات */
@@ -199,7 +205,7 @@ body.sh #shade{opacity:1;pointer-events:auto}body.sh #sheet{transform:none}
 'use strict';
 /* OFFGRID — أبلكيشن الآيفون
    كل جهاز بيحفظ عنده الأول (يشتغل من غير نت)، وأول ما يلقط نت بيرفع اللي اتسجل ويجيب اللي الأجهزة التانية ضافته */
-const SB_URL = 'https://inucitipqkixhcxrpufp.supabase.co', SB_KEY = 'sb_publishable_MtF1Nj_93rVB-ouSvuRi5w_dQOUzFIA', DOMAIN = 'offgrid.local', VER = '4.5';
+const SB_URL = 'https://inucitipqkixhcxrpufp.supabase.co', SB_KEY = 'sb_publishable_MtF1Nj_93rVB-ouSvuRi5w_dQOUzFIA', DOMAIN = 'offgrid.local', VER = '4.9';
 let PUB = null; const IMGC = new Map();
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -490,6 +496,31 @@ function calcInfo(k) {
     '<div class="row" style="justify-content:space-between;padding:6px 4px"><b>الإجمالي</b><b class="num">' + money(Math.round(tot)) + '</b></div><p class="mu sm" style="text-align:center">دوس على أي سطر عشان تفتحه وتعدّله، والحساب بيتظبط لوحده.</p>' + (adm ? '<div class="row" style="gap:8px"><button class="btn g" style="flex:1;padding:10px" onclick="adjAdd(\'' + k + '\')">' + ico('plus', 16) + ' تسوية يدوية</button><button class="btn g" style="flex:1;padding:10px" onclick="calcRules(\'' + k + '\')">' + ico('gear', 16) + ' قواعد الحساب</button></div>' : ''));
 }
 
+function acctDetails() {
+  const m = VIEW.m, c = monthCalc(m), v = vaultCalc();
+  const sec = (title, how, rows, tot) => '<div class="ttl">' + title + '</div>' +
+    '<div class="card" style="padding:10px 14px"><p class="mu sm" style="margin:0;line-height:1.7">' + how + '</p></div>' +
+    (rows && rows.length ? '<div class="list">' + rows.map(x => '<div class="it"' + (x.id ? ' onclick="closeSheet();setTimeout(()=>openRec(\'' + x.id + '\'),320)"' : '') + '><div class="tx"><div class="t1">' + esc(x.t || '—') + '</div><div class="t2" style="white-space:normal">' + esc(x.how) + '</div></div><div class="amt ' + (x.v < 0 ? 'out' : 'in') + '">' + money(Math.round(x.v)) + '</div></div>').join('') + '</div>' : '<div class="card empty" style="padding:10px">مفيش</div>') +
+    '<div class="row" style="justify-content:space-between;padding:4px 6px 12px"><b>الإجمالي</b><b class="num">' + money(Math.round(tot)) + '</b></div>';
+  const h = '<div class="month"><button onclick="mv(-1);acctDetails()" aria-label="قبل">' + ico('r', 18) + '</button><b>' + mName(m) + '</b><button onclick="mv(1);acctDetails()" aria-label="بعد">' + ico('l', 18) + '</button></div>' +
+    '<div class="big" style="margin-bottom:10px"><div class="k w"><div class="l">الصافي = الدخل الثابت + الدخل التاني − المصروفات</div><div class="v num ' + (c.net < 0 ? 'bad' : '') + '" style="font-size:24px">' + money(c.net) + '</div></div>' +
+    '<div class="k"><div class="l">داخل الشهر (ثابت + تاني)</div><div class="v num ok">' + money(c.fixed + c.other) + '</div></div>' +
+    '<div class="k"><div class="l">خارج الشهر</div><div class="v num bad">' + money(c.out) + '</div></div></div>' +
+    sec('💰 الدخل الثابت — كل جنيه منين', CALC_INFO.fixed[1], c.L.fixed, c.fixed) +
+    sec('➕ الدخل التاني', CALC_INFO.other[1], c.L.other, c.other) +
+    sec('➖ المصروفات (اللي اتخصم وليه)', CALC_INFO.out[1], c.L.out, c.out) +
+    sec('⏳ المقدمات (مش داخلة في الصافي)', CALC_INFO.pre[1], c.L.pre, c.pre) +
+    sec('⏳ المؤخرات (مش داخلة في الصافي)', CALC_INFO.post[1], c.L.post, c.post) +
+    sec('✅ اتحصل فعلاً الشهر ده', CALC_INFO.cash[1], c.L.cash, c.cash) +
+    '<div class="ttl">🏦 الخزنة (كل الفترة)</div><div class="card"><div class="big">' +
+    '<div class="k"><div class="l">كل اللي دخل</div><div class="v num ok">' + money(v.inn) + '</div></div>' +
+    '<div class="k"><div class="l">كل اللي خرج</div><div class="v num bad">' + money(v.out) + '</div></div>' +
+    '<div class="k w"><div class="l">المفروض موجود (داخل − خارج)</div><div class="v num">' + money(v.expected) + '</div></div>' +
+    (v.has ? '<div class="k"><div class="l">الموجود فعلاً</div><div class="v num">' + money(v.actual) + '</div></div><div class="k w"><div class="l">الفرق</div><div class="v num ' + (v.diff < 0 ? 'bad' : v.diff > 0 ? 'ok' : '') + '">' + (v.diff > 0 ? '+' : '') + money(v.diff) + (v.diff < 0 ? ' ناقص' : v.diff > 0 ? ' زيادة' : ' مظبوط ✓') + '</div></div>' : '') +
+    '</div></div><p class="mu sm" style="text-align:center;margin-top:10px">دوس على أي سطر تفتحه وتعدّله، والحساب بيتظبط لوحده.</p>';
+  sheet('تفاصيل الحسابات — ' + mName(m), h, 'قفل');
+}
+
 /* ---------- واجهة: أدوات ---------- */
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 2600); }
 let SHEET_ACT = null;
@@ -497,10 +528,14 @@ function sheet(title, body, act, actFn) { $('shT').textContent = title; $('shB')
 function closeSheet() { document.body.classList.remove('sh'); document.activeElement && document.activeElement.blur && document.activeElement.blur(); }
 const navTabs = () => [{ k: 'home', n: 'الرئيسية', i: 'home' }, { k: 'week', n: 'الأسبوع', i: 'cal' }].concat(CFG().sections.filter(s => s.tab && !s.hidden).slice(0, 3).map(s => ({ k: s.k, n: s.n, i: s.i }))).concat([{ k: 'more', n: 'المزيد', i: 'more' }]);
 function go(t) { VIEW.tab = t; VIEW.q = ''; VIEW.f = 'all'; $('main').scrollTop = 0; render(); $('main').scrollTop = 0; }
+function navPill() { const n = $('nav'); if (!n) return; const on = n.querySelector('button.on'), p = n.querySelector('.navpill'); if (on && p) { p.style.left = on.offsetLeft + 'px'; p.style.width = on.offsetWidth + 'px'; } }
+function navLens(cx) { const n = $('nav'); if (!n) return; const L = n.querySelector('.navlens'); if (!L) return; L.classList.remove('go'); L.style.left = cx + 'px'; void L.offsetWidth; L.classList.add('go'); }
+function navGo(k, btn) { const cx = btn ? btn.offsetLeft + btn.offsetWidth / 2 : 0; go(k); requestAnimationFrame(() => navLens(cx)); }
 function render() {
   if (!ME) return; const t = VIEW.tab, s = SEC(t);
   const tabs = navTabs(), inTabs = tabs.some(y => y.k === t);
-  $('nav').innerHTML = tabs.map(x => '<button class="' + (x.k === t || (!inTabs && x.k === 'more') ? 'on' : '') + '" onclick="go(\'' + x.k + '\')">' + ico(x.i) + '<span>' + esc(x.n) + '</span></button>').join('');
+  $('nav').innerHTML = tabs.map(x => '<button class="' + (x.k === t || (!inTabs && x.k === 'more') ? 'on' : '') + '" onclick="navGo(\'' + x.k + '\',this)">' + ico(x.i) + '<span>' + esc(x.n) + '</span></button>').join('') + '<i class="navpill"></i><i class="navlens"></i>';
+  navPill();
   $('ht').innerHTML = t === 'home' ? '<span class="wm">OFF<b>GRID</b></span>' : esc(t === 'more' ? 'المزيد' : t === 'week' ? 'جدول الأسبوع' : s ? s.n : '');
   $('fab').style.display = t === 'more' ? 'none' : '';
   const mn = $('main'), st = mn.scrollTop, qf = document.activeElement && document.activeElement.id === 'q';
@@ -609,7 +644,7 @@ function parseQuick(raw) {
   const KW = {
     exp: ['صرف', 'مصروف', 'مصاريف', 'اشتريت', 'شريت', 'شراء', 'اتصرف', 'بنزين', 'سولار', 'فاتور', 'دفعت على', 'دفعت في', 'دفعت ثمن', 'جبت', 'مواصلات', 'اكل', 'أكل', 'غدا', 'ادوات', 'أدوات', 'اعلان', 'إعلان', 'ممول', 'بوست ممول'],
     income: ['دخل تاني', 'دخل اضافي', 'دخل إضافي', 'دخل من برا', 'شغل برا', 'خدمة برا', 'خدمه برا', 'مونتاج', 'تصوير', 'تصميم', 'جرافيك', 'موشن', 'لوجو', 'بوستر', 'فيديو لحد برا'],
-    pays: ['دفع', 'حصل', 'حصّل', 'حصلت', 'قبض', 'قبضت', 'حوّل', 'حولت', 'سدد', 'اتحصل', 'جالي', 'قسط', 'مقدم', 'دفعة', 'العميل دفع', 'فلوس من'],
+    pays: ['دفع', 'حصل', 'حصّل', 'حصلت', 'قبض', 'قبضت', 'حوّل', 'حولت', 'سدد', 'اتحصل', 'جالي', 'قسط', 'مقدم', 'دفعة', 'العميل دفع', 'فلوس من', 'استلم', 'استلمت', 'استلام', 'استلمنا', 'وصلني', 'وصلتني', 'دخل مني', 'جاني'],
     dels: ['سلم', 'سلّم', 'تسليم', 'سلمت', 'نزلت ريل', 'نزلت فيديو', 'ريل ل', 'فيديو ل', 'ريلز', 'تسليمة', 'خلصت ريل'],
     wd: ['سحب', 'سحبت', 'مرتب', 'سلفة', 'سلفه', 'صرفت لـ', 'ادى سلفة'],
     clients: ['عميل جديد', 'كلاينت جديد', 'ضيف عميل', 'اضف عميل', 'عميل اسمه', 'كلاينت اسمه', 'اشترك عميل', 'عميل جه'],
@@ -626,6 +661,8 @@ function parseQuick(raw) {
   let key = null, best = 0;
   Object.keys(score).forEach(k => { if (score[k] > best && SEC(k)) { best = score[k]; key = k; } });
   if (!key) { if (emp && amount != null) key = 'wd'; else if (client && amount != null) key = 'pays'; else if (amount != null) key = 'exp'; else if (client) key = 'notes'; else key = 'notes'; }
+  // استلام فلوس من غير عميل مشترك = دخل تاني (مش دفعة عميل)
+  if (key === 'pays' && !client && amount != null && !/قسط|مقدم|دفعة|العميل/.test(low) && SEC('income')) key = 'income';
   const s = SEC(key); if (!s) return null;
   const moneyFields = s.fields.filter(f => f.t === 'money' && !f.off);
   const mf = moneyFields[0], lf = clientLinkOf(s), tlf = (s.fields.find(f => f.t === 'link' && f.to === 'team' && !f.off)), df = fOf(s, 'date'), cf = fOf(s, 'check');
@@ -682,8 +719,15 @@ function quickCapture() {
   sheet('تسجيل سريع', '<p class="mu sm">دوس زرار التسجيل واتكلم عادي، والسيستم هيفرّغ كلامك ويحطّه في مكانه. أمثلة:<br>«صرفت ٥٠ بنزين» · «أحمد دفع ٣٠٠» · «دخل تاني تصميم لوجو بألفين اخدت ألف والباقي أجل» · «محمد صرف مية مواصلات» · «عميل جديد اسمه كريم تليفونه ٠١٠١٢٣٤٥٦٧٨».</p>' +
     '<button class="btn" style="width:100%;margin-bottom:10px;font-size:16px;padding:14px" onclick="micToggle(this)">' + ico('phone', 18) + ' اضغط وسجّل بصوتك</button>' +
     '<div class="fld"><textarea id="qc_t" rows="3" placeholder="أو اكتبها هنا…" style="font-size:17px"></textarea></div>' +
-    '<p class="mu sm">أول مرة بس محتاج نت عشان يحمّل محرّك التفريغ، وبعدها بيشتغل من غير تكلفة.</p>', 'افهم', () => { const t = $('qc_t').value.trim(); const p = parseQuick(t); if (!p) return toast('سجّل أو اكتب حاجة الأول'); quickConfirm(p); });
+    '<button class="btn g" style="width:100%;margin-top:4px" onclick="const t=$(\'qc_t\').value.trim();const p=t&&parseQuick(t);if(!p)return toast(\'اكتب حاجة الأول\');quickConfirm(p)">' + ico('gear', 16) + ' راجع قبل الحفظ</button>' +
+    '<p class="mu sm">اكتب «صرفت ٥٠ بنزين» أو «استلمت ٢٠٠ من أحمد» ودوس سجّل — بيتسجّل على طول.</p>', 'سجّل على طول', () => quickSaveDirect());
   setTimeout(() => { const e = $('qc_t'); if (e) e.focus(); }, 300);
+}
+function quickSaveDirect() {
+  const t = $('qc_t').value.trim(); if (!t) return toast('اكتب حاجة الأول');
+  const p = parseQuick(t); if (!p) return toast('مش فاهم — اكتب تاني');
+  const tf = titleF(p.s); if (tf && (p.data[tf.k] == null || p.data[tf.k] === '')) p.data[tf.k] = t.slice(0, 80) || p.s.n;
+  saveRec(p.key, nid(), p.data); QC = null; closeSheet(); render(); toast('اتسجل في ' + p.s.n + ' ✓');
 }
 function quickConfirm(p) {
   QC = p; const s = p.s;
@@ -751,7 +795,7 @@ function homeHtml() {
   let pend = 0; cs.forEach(s => { const cf = fOf(s, 'check'), mf = fOf(s, 'money'); if (s.defer) { pend += sum(recs(s.k).filter(r => !r.data.rest), r => Math.max(0, (+r.data.a || 0) - ((r.data.col === '' || r.data.col == null) ? (+r.data.a || 0) : (+r.data.col || 0)))); return; } if (s.flow === 'in' && cf && mf) pend += sum(recs(s.k).filter(r => !r.data[cf.k]), r => r.data[mf.k]); });
   const recent = [...ROWS.values()].filter(r => SEC(r.coll) && !SEC(r.coll).hidden).sort((a, b) => (b.at || '') < (a.at || '') ? -1 : 1).slice(0, 6);
   const inst = !navigator.standalone && /iphone|ipad/i.test(navigator.userAgent) && !window.matchMedia('(display-mode: standalone)').matches;
-  return vaultCard() + '<button class="btn g" style="width:100%;margin-bottom:12px;font-size:16px;padding:14px" onclick="quickCapture()">' + ico('spark', 19) + ' تسجيل سريع بالكلام</button>' + inboxCard() + (inst ? '<div id="inst" style="display:block"><b>نزّل الأبلكيشن على الشاشة الرئيسية</b>دوس على زرار المشاركة تحت في Safari وبعدين «إضافة إلى الشاشة الرئيسية». بعدها افتحه من الأيقونة.</div>' : '') +
+  return vaultCard() + '<button class="btn g" style="width:100%;margin-bottom:12px;font-size:16px;padding:14px" onclick="quickCapture()">' + ico('spark', 19) + ' تسجيل سريع بالكلام</button>' + (canMoney() ? '<button class="btn g" style="width:100%;margin-bottom:12px" onclick="acctDetails()">' + ico('in', 17) + ' تفاصيل الحسابات — كل جنيه موجود فين</button>' : '') + inboxCard() + (inst ? '<div id="inst" style="display:block"><b>نزّل الأبلكيشن على الشاشة الرئيسية</b>دوس على زرار المشاركة تحت في Safari وبعدين «إضافة إلى الشاشة الرئيسية». بعدها افتحه من الأيقونة.</div>' : '') +
     '<div class="month"><button onclick="mv(-1)" aria-label="الشهر اللي فات">' + ico('r', 18) + '</button><b>' + mName(m) + '</b><button onclick="mv(1)" aria-label="الشهر الجاي">' + ico('l', 18) + '</button></div>' +
     '<div class="big"><div class="k w" onclick="calcInfo(\'net\')"><div class="l">صافي الدخل الشهري <span style="opacity:.7;font-size:11.5px">· الدخل الثابت − المصروفات (من غير المقدم والمؤخر)</span></div><div class="v num ' + (c.net < 0 ? 'bad' : '') + '">' + money(c.net) + '</div></div>' +
     '<div class="k" onclick="calcInfo(\'fixed\')"><div class="l">دخل ثابت</div><div class="v num ok">' + money(c.fixed) + '</div>' + (c.other ? '<div class="mu sm">+ دخل تاني ' + money(c.other) + '</div>' : '') + '</div><div class="k" onclick="calcInfo(\'out\')"><div class="l">اللي اتصرف</div><div class="v num bad">' + money(c.out) + '</div></div>' +
