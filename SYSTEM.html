@@ -261,7 +261,6 @@ const DEF = { v: 1, sections: [
   { k: 'tasks', n: 'المهام', i: 'check', fields: [F('t', 'المهمة', 'text'), F('e', 'الموظف', 'link', { to: 'team' }), F('d', 'الميعاد', 'date'), F('done', 'اتعملت', 'check')] },
   { k: 'team', n: 'الفريق', i: 'team', fields: [F('n', 'الاسم', 'text'), F('j', 'الشغلانة', 'text'), F('s', 'المرتب', 'money'), F('lim', 'حد السحب الشهري', 'money')] },
   { k: 'wd', n: 'سحب الفريق', i: 'out', flow: 'out', fields: [F('e', 'الموظف', 'link', { to: 'team' }), F('a', 'المبلغ', 'money'), F('at', 'التاريخ', 'date')] },
-  { k: 'inv', n: 'الفواتير', i: 'users', fields: [F('cn', 'اسم العميل', 'text'), F('a', 'قيمة الاشتراك', 'money'), F('u', 'اسم المستخدم (user)', 'text'), F('pw', 'كلمة السر (password)', 'text'), F('mo', 'الشهر', 'text'), F('at', 'التاريخ', 'date')] },
   { k: 'debts', n: 'الديون', i: 'debt', fields: [F('n', 'الاسم', 'text'), F('a', 'المبلغ', 'money'), F('r', 'السبب', 'text'), F('paid', 'اتدفعت', 'check')] },
   { k: 'shorts', n: 'نواقص المكتب', i: 'box', fields: [F('t', 'الحاجة', 'text'), F('a', 'السعر', 'money'), F('done', 'اتشترت', 'check')] },
   { k: 'discs', n: 'خصومات العملاء', i: 'tag', hidden: 1, fields: [F('c', 'العميل', 'link', { to: 'clients' }), F('p', 'النسبة', 'percent'), F('r', 'السبب', 'text')] },
@@ -955,7 +954,7 @@ function renew(id) {
 /* ---------- المزيد ---------- */
 function moreHtml() {
   const cs = CFG().sections.filter(s => !s.hidden);
-  return '<div class="list" style="margin-bottom:14px">' + cs.map(s => '<div class="it" onclick="go(\'' + s.k + '\')"><div class="ic">' + ico(s.i, 22) + '</div><div class="tx"><div class="t1">' + esc(s.n) + '</div><div class="t2">' + recs(s.k).length + ' عنصر</div></div></div>').join('') + '</div>' +
+  return '<div class="list" style="margin-bottom:14px"><div class="it" onclick="invListPage()"><div class="ic">' + ico('in', 22) + '</div><div class="tx"><div class="t1">الفواتير</div><div class="t2">محفوظة على الجهاز</div></div></div>' + cs.map(s => '<div class="it" onclick="go(\'' + s.k + '\')"><div class="ic">' + ico(s.i, 22) + '</div><div class="tx"><div class="t1">' + esc(s.n) + '</div><div class="t2">' + recs(s.k).length + ' عنصر</div></div></div>').join('') + '</div>' +
     '<div class="list"><div class="it" onclick="inboxPage()"><div class="ic">' + ico('chat') + '</div><div class="tx"><div class="t1">الطلبات والرسايل</div><div class="t2">الحجوزات ورسايل الناس من الأبلكيشن</div></div>' + (inboxCount() ? '<span class="dot">' + inboxCount() + '</span>' : '') + '</div>' +
     (ME.admin ? '<div class="it" onclick="PE=null;pubEdit(\'info\')"><div class="ic">' + ico('globe') + '</div><div class="tx"><div class="t1">الواجهة العامة والعروض</div><div class="t2">العروض اليومية وصورها، الخدمات، وطرق التواصل</div></div></div>' : '') +
     '<div class="it" onclick="pubShow(\'app\')"><div class="ic">' + ico('spark') + '</div><div class="tx"><div class="t1">شوف الواجهة زي الناس</div><div class="t2">اللي بيظهر لأي حد ينزّل الأبلكيشن</div></div></div></div>' +
@@ -1095,7 +1094,7 @@ async function loadMe() {
   if (!m) throw Object.assign(new Error('الحساب ده مش متفعّل — كلّم المدير'), { noMember: true });
   const A = await api('/rest/v1/items?select=*&id=eq.' + encodeURIComponent('acc_' + SES.user.id)) || [];
   A.forEach(r => setRow(r)); const a = A[0] && A[0].data;
-  ME = { id: SES.user.id, name: m.name, u: m.username, admin: !a && m.role === 'admin', owner: !!m.owner, client: a ? { cid: a.client, show: a.show || defShow() } : null }; IDB.put('kv', 'me', ME);
+  ME = { id: SES.user.id, name: m.name, u: m.username, admin: !a && (m.role === 'admin' || !!m.owner), owner: !!m.owner, client: a ? { cid: a.client, show: a.show || defShow() } : null }; IDB.put('kv', 'me', ME);
 }
 async function enter(fresh) {
   try { if (fresh || !ME) await loadMe(); }
@@ -1794,7 +1793,6 @@ openRec = function (id) {
   $('shB').querySelectorAll('.ttl button').forEach(b => { const m = (b.getAttribute('onclick') || '').match(/addLinked\('(\w+)'/); if (m && !canAdd(m[1])) b.remove(); });
   if (r.coll === 'team') $('shB').insertAdjacentHTML('afterbegin', payCard(r));
   if (r.coll === 'clients') $('shB').insertAdjacentHTML('afterbegin', '<button class="btn" style="width:100%;margin-bottom:12px" onclick="clientInvoice(\'' + r.id + '\')">🧾 اعمل فاتورة للعميل</button>');
-  if (r.coll === 'inv') $('shB').insertAdjacentHTML('afterbegin', '<button class="btn" style="width:100%;margin-bottom:12px" onclick="invDownload(\'' + r.id + '\')">⬇️ تحميل صورة الفاتورة</button>');
   $('shB').querySelectorAll('button').forEach(b => { const oc = b.getAttribute('onclick') || ''; if ((/^renew\(/.test(oc) && !canEd(r.coll)) || (/^msgClient\(/.test(oc) && !canInbox())) b.remove(); });
 };
 const _tog0 = togCheck;
@@ -1898,19 +1896,42 @@ function dlInvoice(node, fname) {
     }).catch(() => { node.remove(); toast('حصل خطأ في التصوير'); });
   });
 }
-function clientInvoice(cid) {
-  const c = ROWS.get(cid); if (!c) return; const d = c.data, m = today(), id = nid();
-  saveRec('inv', id, { cn: d.n || '', a: +d.t || 0, u: '', pw: '', mo: dshort(m), at: m, terms: invTerms(), cid: cid });
-  toast('اتعملت فاتورة — ضيف اليوزر والباسورد واحفظ الصورة'); render(); openRec(id);
-}
-function invDownload(id) {
-  const r = ROWS.get(id); if (!r) return; const v = r.data;
-  const c = (v.cid && ROWS.get(v.cid)) ? ROWS.get(v.cid).data : {};
+function invStoreGet() { try { return JSON.parse(localStorage.getItem('og_inv') || '[]'); } catch (e) { return []; } }
+function invStoreSet(a) { try { localStorage.setItem('og_inv', JSON.stringify(a.slice(0, 300))); } catch (e) {} }
+function invStoreAdd(r) { const a = invStoreGet(); r.id = 'iv' + Date.now().toString(36); a.unshift(r); invStoreSet(a); }
+function genInvoice(rec) {
+  const c = (rec.cid && ROWS.get(rec.cid)) ? ROWS.get(rec.cid).data : {};
   makeQR(SYS_URL, (qr) => {
-    const d = { n: v.cn || c.n || '', p: c.p || '', t: (v.a != null ? v.a : c.t), r: c.r, st: c.st, plan: c.plan, u: v.u || '', pw: v.pw || '', terms: v.terms || invTerms(), date: v.at || today(), monthLabel: v.mo || dshort(v.at || today()), qr };
-    dlInvoice(buildInvoiceNode(d), 'invoice-' + (v.cn || 'client') + '-' + String(v.at || '').slice(0, 7) + '.png');
+    const d = { n: rec.cn || c.n || '', p: c.p || '', t: (rec.t != null ? rec.t : c.t), r: c.r, st: c.st, plan: c.plan, u: rec.u || '', pw: rec.pw || '', terms: rec.terms || invTerms(), date: rec.at || today(), monthLabel: dshort(rec.at || today()), qr };
+    dlInvoice(buildInvoiceNode(d), 'invoice-' + (rec.cn || 'client') + '-' + String(rec.at || '').slice(0, 7) + '.png');
   });
 }
+function invTermsEdit() {
+  sheet('البنود الثابتة لكل الفواتير',
+    '<p class="mu sm">ده النص اللي بيظهر في كل الفواتير. عدّله هنا واحفظ، وهيتطبّق على أي فاتورة جديدة.</p>' +
+    '<div class="fld"><textarea id="iv_dt" rows="7" style="width:100%;resize:vertical">' + esc(invTerms()) + '</textarea></div>',
+    'حفظ البنود', () => { try { localStorage.setItem('og_invTerms', ($('iv_dt').value || '').trim() || DEF_TERMS); } catch (e) {} toast('اتحفظت البنود ✓'); closeSheet(); });
+}
+function clientInvoice(cid) {
+  const c = ROWS.get(cid); if (!c) return; const d = c.data;
+  sheet('فاتورة ' + (d.n || ''),
+    '<div class="fld"><label>اسم المستخدم (user)</label><input id="iv_u" autocomplete="off"></div>' +
+    '<div class="fld"><label>كلمة السر (password)</label><input id="iv_p" autocomplete="off"></div>' +
+    '<div class="fld"><label>بنود الاتفاق (تقدر تعدّلها للعميل ده بس)</label><textarea id="iv_t" rows="5" style="width:100%;resize:vertical">' + esc(invTerms()) + '</textarea></div>' +
+    '<button class="mu sm" style="display:block;margin:2px 0 4px;background:none;border:0" onclick="invTermsEdit()">⚙️ عدّل البنود الثابتة لكل الفواتير</button>',
+    'حمّل الفاتورة ⬇️', () => {
+      const u = ($('iv_u').value || '').trim(), pw = ($('iv_p').value || '').trim(), tr = ($('iv_t').value || '').trim() || invTerms();
+      const rec = { cid: cid, cn: d.n || '', t: +d.t || 0, u: u, pw: pw, at: today(), terms: tr };
+      invStoreAdd(rec); closeSheet(); genInvoice(rec);
+    });
+}
+function invListPage() {
+  const a = invStoreGet();
+  const body = '<button class="btn" style="width:100%;margin-bottom:12px" onclick="invTermsEdit()">⚙️ عدّل البنود الثابتة لكل الفواتير</button>' +
+    (a.length ? '<div class="list">' + a.map(r => '<div class="it" onclick="invReDl(\'' + r.id + '\')"><div class="ic">' + ico('in') + '</div><div class="tx"><div class="t1">' + esc(r.cn || 'عميل') + '</div><div class="t2">' + dshort(r.at) + ' · ' + money(r.t || 0) + '</div></div><span class="mu">⬇️</span></div>').join('') + '</div>' : '<div class="card empty" style="padding:14px">لسه مفيش فواتير</div>');
+  sheet('الفواتير المحفوظة (' + a.length + ')', body, 'تمام', () => closeSheet());
+}
+function invReDl(id) { const r = invStoreGet().find(x => x.id === id); if (!r) return; closeSheet(); genInvoice(r); }
 
 /* للمدير: صلاحيات كل موظف */
 let PM = null;
