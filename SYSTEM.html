@@ -1815,6 +1815,7 @@ homeHtml = function () {
 const _more0 = moreHtml;
 moreHtml = function () {
   let h = _more0();
+  h = h.replace('onclick="go(\'team\')"', 'onclick="teamPage()"');
   if (!canInbox()) h = h.replace(/<div class="it" onclick="inboxPage\(\)">[\s\S]*?<\/div><\/div>(<span class="dot">\d+<\/span>)?<\/div>/, '');
   if (ME.admin) h = h.replace('<div class="it" onclick="cfgEdit()">', '<div class="it" onclick="actPage()"><div class="ic">' + ico('sync') + '</div><div class="tx"><div class="t1">سجل النشاط</div><div class="t2">مين ضاف ومين عدّل ومين كلم مين</div></div></div><div class="it" onclick="cfgEdit()">');
   return h;
@@ -1932,6 +1933,39 @@ function invListPage() {
   sheet('الفواتير المحفوظة (' + a.length + ')', body, 'تمام', () => closeSheet());
 }
 function invReDl(id) { const r = invStoreGet().find(x => x.id === id); if (!r) return; closeSheet(); genInvoice(r); }
+
+/* ---------- صفحة الفريق: كل الأعضاء + تعديل/حذف جنب كل واحد ---------- */
+function teamPage() {
+  const T = recs('team'), m = today().slice(0, 7);
+  const card = t => {
+    const sal = +t.data.s || 0, lim = +t.data.lim || 0, cap = lim > 0 ? lim : sal;
+    const W = recs('wd').filter(r => r.data.e === t.id && String(r.data.at || r.at || '').slice(0, 7) === m);
+    const took = sum(W, r => r.data.a), over = took - cap;
+    return '<div class="card" style="padding:14px;margin-bottom:10px">' +
+      '<div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px">' +
+        '<div style="min-width:0"><div style="font-weight:800;font-size:17px">' + esc(t.data.n || '—') + '</div>' +
+        (t.data.j ? '<div class="mu sm">' + esc(t.data.j) + '</div>' : '') + '</div>' +
+        '<div class="row" style="gap:6px;flex-shrink:0">' +
+          '<button class="btn g" style="padding:7px 12px;font-size:14px" onclick="editRec(\'team\',\'' + t.id + '\')">' + ico('gear', 15) + ' تعديل</button>' +
+          '<button class="btn r" style="padding:7px 12px;font-size:14px" onclick="teamDel(\'' + t.id + '\')">' + ico('trash', 15) + ' حذف</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="row" style="gap:18px;margin-top:11px;flex-wrap:wrap">' +
+        '<div><div class="mu sm">المرتب</div><div class="num" style="font-weight:700">' + money(sal) + '</div></div>' +
+        '<div><div class="mu sm">حد السحب الشهري</div><div class="num" style="font-weight:700">' + (lim > 0 ? money(lim) : 'من المرتب') + '</div></div>' +
+        '<div><div class="mu sm">سحب الشهر ده</div><div class="num" style="font-weight:700' + (over > 0 ? ';color:#e5484d' : '') + '">' + money(took) + '</div></div>' +
+      '</div>' +
+      (over > 0 ? '<div style="margin-top:9px;color:#e5484d;font-weight:700;font-size:13px">⚠️ فوق الحد بـ ' + money(over) + '</div>' : '') +
+    '</div>';
+  };
+  const body = '<button class="btn" style="width:100%;margin-bottom:14px" onclick="editRec(\'team\')">' + ico('team', 18) + ' ضيف عضو جديد</button>' +
+    (T.length ? T.map(card).join('') : '<div class="card empty" style="padding:14px">لسه مفيش حد في الفريق</div>');
+  sheet('الفريق (' + T.length + ')', body, 'تمام', () => closeSheet());
+}
+function teamDel(id) {
+  const r = ROWS.get(id);
+  sheet('تشيل العضو ده؟', '<p class="mu">' + esc((r && r.data.n) || '') + ' هيتشال من الفريق (من كل الأجهزة).</p><button class="btn r" style="width:100%" onclick="delRec(\'' + id + '\');toast(\'اتشال\');teamPage()">أيوه شيله</button>', 'رجوع', () => teamPage());
+}
 
 /* للمدير: صلاحيات كل موظف */
 let PM = null;
