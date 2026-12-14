@@ -259,7 +259,7 @@ const DEF = { v: 1, sections: [
   { k: 'dels', n: 'التسليمات', i: 'film', fields: [F('c', 'العميل', 'link', { to: 'clients' }), F('t', 'الريل', 'text'), F('at', 'التاريخ', 'date')] },
   { k: 'sched', n: 'الجدول', i: 'cal', fields: [F('c', 'العميل', 'text'), F('k', 'نوع الحجز', 'select', { o: ['حجز عادي', 'عميل استثنائي'], map: { n: 'حجز عادي', x: 'عميل استثنائي' } }), F('dt', 'اليوم', 'date'), F('t', 'الوقت', 'text')] },
   { k: 'tasks', n: 'المهام', i: 'check', fields: [F('t', 'المهمة', 'text'), F('e', 'الموظف', 'link', { to: 'team' }), F('d', 'الميعاد', 'date'), F('done', 'اتعملت', 'check')] },
-  { k: 'team', n: 'الفريق', i: 'team', fields: [F('n', 'الاسم', 'text'), F('j', 'الشغلانة', 'text'), F('s', 'المرتب', 'money')] },
+  { k: 'team', n: 'الفريق', i: 'team', fields: [F('n', 'الاسم', 'text'), F('j', 'الشغلانة', 'text'), F('s', 'المرتب', 'money'), F('lim', 'حد السحب الشهري', 'money')] },
   { k: 'wd', n: 'سحب الفريق', i: 'out', flow: 'out', fields: [F('e', 'الموظف', 'link', { to: 'team' }), F('a', 'المبلغ', 'money'), F('at', 'التاريخ', 'date')] },
   { k: 'debts', n: 'الديون', i: 'debt', fields: [F('n', 'الاسم', 'text'), F('a', 'المبلغ', 'money'), F('r', 'السبب', 'text'), F('paid', 'اتدفعت', 'check')] },
   { k: 'shorts', n: 'نواقص المكتب', i: 'box', fields: [F('t', 'الحاجة', 'text'), F('a', 'السعر', 'money'), F('done', 'اتشترت', 'check')] },
@@ -954,7 +954,7 @@ function renew(id) {
 /* ---------- المزيد ---------- */
 function moreHtml() {
   const cs = CFG().sections.filter(s => !s.hidden);
-  return '<div class="grid" style="margin-bottom:14px">' + cs.map(s => '<button class="tile" onclick="go(\'' + s.k + '\')"><span class="ic">' + ico(s.i, 26) + '</span>' + esc(s.n) + '<small>' + recs(s.k).length + '</small></button>').join('') + '</div>' +
+  return '<div class="list" style="margin-bottom:14px">' + cs.map(s => '<div class="it" onclick="go(\'' + s.k + '\')"><div class="ic">' + ico(s.i, 22) + '</div><div class="tx"><div class="t1">' + esc(s.n) + '</div><div class="t2">' + recs(s.k).length + ' عنصر</div></div></div>').join('') + '</div>' +
     '<div class="list"><div class="it" onclick="inboxPage()"><div class="ic">' + ico('chat') + '</div><div class="tx"><div class="t1">الطلبات والرسايل</div><div class="t2">الحجوزات ورسايل الناس من الأبلكيشن</div></div>' + (inboxCount() ? '<span class="dot">' + inboxCount() + '</span>' : '') + '</div>' +
     (ME.admin ? '<div class="it" onclick="PE=null;pubEdit(\'info\')"><div class="ic">' + ico('globe') + '</div><div class="tx"><div class="t1">الواجهة العامة والعروض</div><div class="t2">العروض اليومية وصورها، الخدمات، وطرق التواصل</div></div></div>' : '') +
     '<div class="it" onclick="pubShow(\'app\')"><div class="ic">' + ico('spark') + '</div><div class="tx"><div class="t1">شوف الواجهة زي الناس</div><div class="t2">اللي بيظهر لأي حد ينزّل الأبلكيشن</div></div></div></div>' +
@@ -1780,6 +1780,7 @@ openRec = function (id) {
   if (!canEd(r.coll)) { $('shA').textContent = 'قفل'; SHEET_ACT = closeSheet; $('shA').onclick = closeSheet; }
   $('shB').querySelectorAll('.ttl button').forEach(b => { const m = (b.getAttribute('onclick') || '').match(/addLinked\('(\w+)'/); if (m && !canAdd(m[1])) b.remove(); });
   if (r.coll === 'team') $('shB').insertAdjacentHTML('afterbegin', payCard(r));
+  if (r.coll === 'clients') $('shB').insertAdjacentHTML('afterbegin', '<button class="btn" style="width:100%;margin-bottom:12px" onclick="clientInvoice(\'' + r.id + '\')">🧾 صورة الفاتورة (للواتساب)</button>');
   $('shB').querySelectorAll('button').forEach(b => { const oc = b.getAttribute('onclick') || ''; if ((/^renew\(/.test(oc) && !canEd(r.coll)) || (/^msgClient\(/.test(oc) && !canInbox())) b.remove(); });
 };
 const _tog0 = togCheck;
@@ -1810,8 +1811,56 @@ moreHtml = function () {
 /* المرتب: كام، سحب كام الشهر ده، وباقي كام */
 function payCard(t) {
   const sal = +t.data.s || 0, m = today().slice(0, 7), W = recs('wd').filter(r => r.data.e === t.id), wm = W.filter(r => String(r.data.at || r.at || '').slice(0, 7) === m), took = sum(wm, r => r.data.a);
+  const lim = +t.data.lim || 0, cap = lim > 0 ? lim : sal, left = cap - took, over = took - cap;
   return '<div class="big" style="margin-bottom:12px"><div class="k w"><div class="l">مرتب ' + esc(t.data.n || '') + ' — ' + mName(m) + '</div><div class="v num">' + money(sal) + '</div></div>' +
-    '<div class="k"><div class="l">سحب الشهر ده</div><div class="v num bad">' + money(took) + '</div><div class="mu sm">' + wm.length + ' مرة</div></div><div class="k"><div class="l">باقيله</div><div class="v num ' + (sal - took < 0 ? 'bad' : 'ok') + '">' + money(sal - took) + '</div></div></div>';
+    '<div class="k"><div class="l">حد السحب الشهري</div><div class="v num">' + (lim > 0 ? money(lim) : 'من المرتب (' + money(sal) + ')') + '</div></div>' +
+    '<div class="k"><div class="l">سحب الشهر ده</div><div class="v num bad">' + money(took) + '</div><div class="mu sm">' + wm.length + ' مرة</div></div><div class="k"><div class="l">باقي في الحد</div><div class="v num ' + (left < 0 ? 'bad' : 'ok') + '">' + money(left) + '</div></div></div>' +
+    (over > 0 ? '<div class="card" style="margin-bottom:12px;border:1px solid #e5484d;background:rgba(229,72,77,.12);color:#e5484d;font-weight:700;text-align:center;padding:12px">⚠️ فوق الحد بـ ' + money(over) + '</div>' : '');
+}
+
+/* ---------- فاتورة العميل (صورة للواتساب) ---------- */
+const DEF_TERMS = '• الاشتراك شهري ويتجدد باتفاق جديد أول كل شهر.\n• عدد الريلز/الفيديوهات المتفق عليه ثابت خلال الشهر.\n• أي تعديل أو شغل إضافي خارج الاتفاق بيتحسب منفصل.\n• الدفع في بداية الشهر قبل بدء التنفيذ.\n• التسليمات بتتم حسب الجدول المتفق عليه.';
+function invTerms() { try { return localStorage.getItem('og_invTerms') || DEF_TERMS; } catch (e) { return DEF_TERMS; } }
+function withH2C(cb) {
+  if (window.html2canvas) return cb();
+  const s = document.createElement('script');
+  s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+  s.onload = cb; s.onerror = () => toast('محتاج نت أول مرة بس تعمل فاتورة'); document.head.appendChild(s);
+}
+function clientInvoice(id) {
+  const r = ROWS.get(id); if (!r) return; const d = r.data, m = today();
+  const row = (k, v) => '<div style="display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #1e1e24;padding:8px 0"><span style="opacity:.6">' + k + '</span><span style="font-weight:700">' + v + '</span></div>';
+  const node = document.createElement('div');
+  node.style.cssText = 'position:fixed;left:-9999px;top:0;width:640px;background:#0b0b0d;color:#fff;font-family:inherit;padding:34px;border-radius:18px;direction:rtl';
+  node.innerHTML =
+    '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #2a2a30;padding-bottom:16px;margin-bottom:20px">' +
+      '<div style="font-size:30px;font-weight:800;letter-spacing:1px">OFF<span style="color:#4da3ff">GRID</span></div>' +
+      '<div style="text-align:left"><div style="font-size:19px;font-weight:700">فاتورة اشتراك</div><div style="opacity:.6;font-size:13px">' + dshort(m) + '</div></div>' +
+    '</div>' +
+    '<div style="font-size:15px">' +
+      row('العميل', esc(d.n || '—')) +
+      (d.p ? row('التليفون', esc(d.p)) : '') +
+      row('قيمة الاشتراك الشهري', money(+d.t || 0)) +
+      (d.r ? row('عدد الريلز', esc(d.r) + ' ريل') : '') +
+      (d.st ? row('بداية الاشتراك', dshort(d.st)) : '') +
+      (d.plan ? row('مدة الاشتراك', esc(d.plan) + ' شهر') : '') +
+    '</div>' +
+    '<div style="margin-top:22px;background:#141418;border:1px solid #2a2a30;border-radius:12px;padding:16px">' +
+      '<div style="font-weight:700;margin-bottom:8px;color:#4da3ff">بنود الاتفاق</div>' +
+      '<div style="font-size:13.5px;line-height:1.9;opacity:.92;white-space:pre-line">' + esc(invTerms()) + '</div>' +
+    '</div>' +
+    '<div style="margin-top:22px;text-align:center;opacity:.55;font-size:12px">OFFGRID STUDIO · الحوامدية، الجيزة</div>';
+  document.body.appendChild(node);
+  toast('بيجهّز الفاتورة…');
+  withH2C(() => {
+    html2canvas(node, { backgroundColor: '#0b0b0d', scale: 2 }).then(cv => {
+      node.remove();
+      const a = document.createElement('a');
+      a.download = 'فاتورة-' + (d.n || 'عميل') + '-' + m + '.png';
+      a.href = cv.toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove();
+      toast('اتحملت صورة الفاتورة ✓');
+    }).catch(() => { node.remove(); toast('حصل خطأ في التصوير'); });
+  });
 }
 
 /* للمدير: صلاحيات كل موظف */
