@@ -1791,6 +1791,7 @@ openRec = function (id) {
   const r = ROWS.get(id); if (!r || !SEC(r.coll)) return toast('مش مسموح تشوف ده'); _open0(id);
   if (!canEd(r.coll)) { $('shA').textContent = 'قفل'; SHEET_ACT = closeSheet; $('shA').onclick = closeSheet; }
   $('shB').querySelectorAll('.ttl button').forEach(b => { const m = (b.getAttribute('onclick') || '').match(/addLinked\('(\w+)'/); if (m && !canAdd(m[1])) b.remove(); });
+  if (r.coll === 'dels' && canEd('dels')) $('shB').insertAdjacentHTML('afterbegin', delStageCard(r));
   if (r.coll === 'team') $('shB').insertAdjacentHTML('afterbegin', payCard(r));
   if (r.coll === 'clients') $('shB').insertAdjacentHTML('afterbegin', '<button class="btn" style="width:100%;margin-bottom:12px" onclick="clientInvoice(\'' + r.id + '\')">🧾 اعمل فاتورة للعميل</button>');
   $('shB').querySelectorAll('button').forEach(b => { const oc = b.getAttribute('onclick') || ''; if ((/^renew\(/.test(oc) && !canEd(r.coll)) || (/^msgClient\(/.test(oc) && !canInbox())) b.remove(); });
@@ -1965,6 +1966,28 @@ function teamPage() {
 function teamDel(id) {
   const r = ROWS.get(id);
   sheet('تشيل العضو ده؟', '<p class="mu">' + esc((r && r.data.n) || '') + ' هيتشال من الفريق (من كل الأجهزة).</p><button class="btn r" style="width:100%" onclick="delRec(\'' + id + '\');toast(\'اتشال\');teamPage()">أيوه شيله</button>', 'رجوع', () => teamPage());
+}
+
+/* ---------- مرحلة الفيديو في التسليمات: تصوير / مونتاج + تسليم ---------- */
+function delStageCard(r) {
+  const d = r.data, stage = d.mont ? 'done' : (d.shot ? 'shot' : 'none');
+  return '<div class="card" style="padding:14px;margin-bottom:12px">' +
+    '<div style="font-weight:800;margin-bottom:4px">مرحلة الفيديو</div>' +
+    '<div class="mu sm" style="margin-bottom:10px">اللي بيشوفه العميل: 🟠 برتقاني لو اتصوّر بس · 🟢 أخضر لو اتعمله مونتاج واتسلّم.</div>' +
+    '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+      '<button class="btn g" style="flex:1;min-width:150px;padding:13px;font-size:15px' + (stage === 'shot' ? ';background:#f5a524;border-color:#f5a524;color:#111;font-weight:800' : '') + '" onclick="setDelStage(\'' + r.id + '\',\'shot\')">📹 اتصوّر بس</button>' +
+      '<button class="btn g" style="flex:1;min-width:150px;padding:13px;font-size:15px' + (stage === 'done' ? ';background:#30a46c;border-color:#30a46c;color:#fff;font-weight:800' : '') + '" onclick="setDelStage(\'' + r.id + '\',\'done\')">✅ مونتاج واتسلّم</button>' +
+    '</div>' +
+    (stage === 'none' ? '<div class="mu sm" style="margin-top:9px">لسه مفيش مرحلة متحددة — دوس على اللي اتعمل.</div>' : '<div class="row" style="justify-content:space-between;margin-top:9px"><span class="mu sm">المرحلة دلوقتي: ' + (stage === 'done' ? 'جاهز ومتسلّم ✓' : 'اتصوّر') + '</span><button class="mu sm" onclick="setDelStage(\'' + r.id + '\',\'none\')">صفّر المرحلة</button></div>') +
+  '</div>';
+}
+function setDelStage(id, stage) {
+  const r = ROWS.get(id); if (!r) return; if (!canEd('dels')) return toast('مش مسموحلك تعدّل هنا');
+  const d = clone(r.data);
+  if (stage === 'shot') { d.shot = true; d.mont = false; }
+  else if (stage === 'done') { d.shot = true; d.mont = true; }
+  else { d.shot = false; d.mont = false; }
+  saveRec('dels', id, d); toast(stage === 'done' ? 'اتسجل: جاهز ومتسلّم ✓' : stage === 'shot' ? 'اتسجل: اتصوّر 📹' : 'اتصفّرت المرحلة'); openRec(id);
 }
 
 /* للمدير: صلاحيات كل موظف */
