@@ -256,11 +256,12 @@ const DEF = { v: 1, sections: [
   { k: 'pays', n: 'الدفعات', i: 'in', flow: 'in', tab: 1, fields: [F('c', 'العميل', 'link', { to: 'clients' }), F('a', 'المبلغ', 'money'), F('due', 'الميعاد', 'date'), F('done', 'اتحصلت', 'check'), F('note', 'ملاحظة', 'text')] },
   { k: 'exp', n: 'المصروفات', i: 'out', flow: 'out', tab: 1, fields: [F('t', 'البند', 'text'), F('a', 'المبلغ', 'money'), F('by', 'مين صرف', 'text'), F('k', 'النوع', 'select', { o: ['أدوات', 'مواصلات', 'أكل', 'نواقص المكتب', 'إعلانات', 'تاني'] }), F('dt', 'التاريخ', 'date')] },
   { k: 'income', n: 'دخل تاني', i: 'in', flow: 'in', defer: 1, fields: [F('c', 'من مين', 'text'), F('s', 'الخدمة', 'text'), F('a', 'المبلغ الكلي', 'money'), F('col', 'المحصّل دلوقتي', 'money'), F('dt', 'تاريخ التحصيل', 'date'), F('due', 'ميعاد باقي الفلوس', 'date'), F('rest', 'الباقي اتحصل', 'check'), F('by', 'مين نفّذ', 'text')] },
-  { k: 'dels', n: 'التسليمات', i: 'film', fields: [F('c', 'العميل', 'link', { to: 'clients' }), F('t', 'الريل', 'text'), F('at', 'التاريخ', 'date')] },
+  { k: 'dels', n: 'التسليمات', i: 'film', fields: [F('c', 'العميل', 'link', { to: 'clients' }), F('t', 'الريل', 'text'), F('at', 'التاريخ', 'date'), F('shot', 'اتصوّر', 'check'), F('mont', 'اتعمله مونتاج', 'check')] },
   { k: 'sched', n: 'الجدول', i: 'cal', fields: [F('c', 'العميل', 'text'), F('k', 'نوع الحجز', 'select', { o: ['حجز عادي', 'عميل استثنائي'], map: { n: 'حجز عادي', x: 'عميل استثنائي' } }), F('dt', 'اليوم', 'date'), F('t', 'الوقت', 'text')] },
   { k: 'tasks', n: 'المهام', i: 'check', fields: [F('t', 'المهمة', 'text'), F('e', 'الموظف', 'link', { to: 'team' }), F('d', 'الميعاد', 'date'), F('done', 'اتعملت', 'check')] },
   { k: 'team', n: 'الفريق', i: 'team', fields: [F('n', 'الاسم', 'text'), F('j', 'الشغلانة', 'text'), F('s', 'المرتب', 'money'), F('lim', 'حد السحب الشهري', 'money')] },
   { k: 'wd', n: 'سحب الفريق', i: 'out', flow: 'out', fields: [F('e', 'الموظف', 'link', { to: 'team' }), F('a', 'المبلغ', 'money'), F('at', 'التاريخ', 'date')] },
+  { k: 'inv', n: 'الفواتير', i: 'users', fields: [F('cn', 'اسم العميل', 'text'), F('a', 'قيمة الاشتراك', 'money'), F('u', 'اسم المستخدم (user)', 'text'), F('pw', 'كلمة السر (password)', 'text'), F('mo', 'الشهر', 'text'), F('at', 'التاريخ', 'date')] },
   { k: 'debts', n: 'الديون', i: 'debt', fields: [F('n', 'الاسم', 'text'), F('a', 'المبلغ', 'money'), F('r', 'السبب', 'text'), F('paid', 'اتدفعت', 'check')] },
   { k: 'shorts', n: 'نواقص المكتب', i: 'box', fields: [F('t', 'الحاجة', 'text'), F('a', 'السعر', 'money'), F('done', 'اتشترت', 'check')] },
   { k: 'discs', n: 'خصومات العملاء', i: 'tag', hidden: 1, fields: [F('c', 'العميل', 'link', { to: 'clients' }), F('p', 'النسبة', 'percent'), F('r', 'السبب', 'text')] },
@@ -1124,7 +1125,19 @@ async function clientPull() {
   CPULL = false; clientRender();
 }
 function clientGone() { try { localStorage.removeItem('og-session'); } catch (e) { /* */ } Promise.all([IDB.clear('rows'), IDB.clear('kv')]).then(() => { SES = null; ME = null; ROWS = new Map(); authUI('login', 'الحساب ده اتقفل — كلّم فريق OFFGRID'); }); }
+function roDelItem(s, r) {
+  const d = r.data, tf = s.fields.find(f => !f.off && f.t === 'text'), df = fOf(s, 'date');
+  const title = (tf && d[tf.k]) ? showVal(tf, d[tf.k]) : 'فيديو';
+  const date = df && d[df.k] ? dshort(d[df.k]) : '';
+  let col = '#8b93a7', lab = 'لسه';
+  if (d.mont) { col = '#30a46c'; lab = 'جاهز ✓'; }
+  else if (d.shot) { col = '#f5a524'; lab = 'اتصوّر'; }
+  return '<div class="it" style="border-inline-start:4px solid ' + col + '"><div class="ic" style="color:' + col + '">' + ico(s.i) + '</div>' +
+    '<div class="tx"><div class="t1">' + esc(title) + '</div><div class="t2">' + esc(date) + '</div></div>' +
+    '<span class="pill" style="background:' + col + '22;color:' + col + ';border:1px solid ' + col + '55">' + lab + '</span></div>';
+}
 function roItem(s, r) {
+  if (s.k === 'dels') return roDelItem(s, r);
   const mf = fOf(s, 'money'), cf = fOf(s, 'check'), df = fOf(s, 'date'), d = r.data, t = s.fields.find(f => !f.off && f.t === 'text'), useM = mf && d[mf.k] != null && d[mf.k] !== '';
   const head = useM ? money(d[mf.k]) : (t ? showVal(t, d[t.k]) : '');
   const sub = s.fields.filter(f => !f.off && f.t !== 'link' && f !== mf && f !== cf && (useM || f !== t) && d[f.k] != null && d[f.k] !== '').slice(0, 2).map(f => showVal(f, d[f.k]));
@@ -1780,7 +1793,8 @@ openRec = function (id) {
   if (!canEd(r.coll)) { $('shA').textContent = 'قفل'; SHEET_ACT = closeSheet; $('shA').onclick = closeSheet; }
   $('shB').querySelectorAll('.ttl button').forEach(b => { const m = (b.getAttribute('onclick') || '').match(/addLinked\('(\w+)'/); if (m && !canAdd(m[1])) b.remove(); });
   if (r.coll === 'team') $('shB').insertAdjacentHTML('afterbegin', payCard(r));
-  if (r.coll === 'clients') $('shB').insertAdjacentHTML('afterbegin', '<button class="btn" style="width:100%;margin-bottom:12px" onclick="clientInvoice(\'' + r.id + '\')">🧾 صورة الفاتورة (للواتساب)</button>');
+  if (r.coll === 'clients') $('shB').insertAdjacentHTML('afterbegin', '<button class="btn" style="width:100%;margin-bottom:12px" onclick="clientInvoice(\'' + r.id + '\')">🧾 اعمل فاتورة للعميل</button>');
+  if (r.coll === 'inv') $('shB').insertAdjacentHTML('afterbegin', '<button class="btn" style="width:100%;margin-bottom:12px" onclick="invDownload(\'' + r.id + '\')">⬇️ تحميل صورة الفاتورة</button>');
   $('shB').querySelectorAll('button').forEach(b => { const oc = b.getAttribute('onclick') || ''; if ((/^renew\(/.test(oc) && !canEd(r.coll)) || (/^msgClient\(/.test(oc) && !canInbox())) b.remove(); });
 };
 const _tog0 = togCheck;
@@ -1818,48 +1832,83 @@ function payCard(t) {
     (over > 0 ? '<div class="card" style="margin-bottom:12px;border:1px solid #e5484d;background:rgba(229,72,77,.12);color:#e5484d;font-weight:700;text-align:center;padding:12px">⚠️ فوق الحد بـ ' + money(over) + '</div>' : '');
 }
 
-/* ---------- فاتورة العميل (صورة للواتساب) ---------- */
-const DEF_TERMS = '• الاشتراك شهري ويتجدد باتفاق جديد أول كل شهر.\n• عدد الريلز/الفيديوهات المتفق عليه ثابت خلال الشهر.\n• أي تعديل أو شغل إضافي خارج الاتفاق بيتحسب منفصل.\n• الدفع في بداية الشهر قبل بدء التنفيذ.\n• التسليمات بتتم حسب الجدول المتفق عليه.';
+/* ---------- فواتير العملاء (صورة تتحمّل + محفوظة) ---------- */
+const SYS_URL = 'https://alphaeg1.github.io/-system_OFFGIRID/SYSTEM.html';
+const DEF_TERMS = '• الاشتراك شهري ويتجدد باتفاق جديد أول كل شهر.\n• عدد الريلز المتفق عليه ثابت خلال الشهر.\n• أي شغل إضافي خارج الاتفاق بيتحسب منفصل.\n• الدفع في بداية الشهر قبل بدء التنفيذ.\n• التسليمات حسب الجدول المتفق عليه.';
 function invTerms() { try { return localStorage.getItem('og_invTerms') || DEF_TERMS; } catch (e) { return DEF_TERMS; } }
-function withH2C(cb) {
-  if (window.html2canvas) return cb();
-  const s = document.createElement('script');
-  s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
-  s.onload = cb; s.onerror = () => toast('محتاج نت أول مرة بس تعمل فاتورة'); document.head.appendChild(s);
+function withLib(glob, url, cb) {
+  if (window[glob]) return cb();
+  const s = document.createElement('script'); s.src = url; s.onload = cb; s.onerror = () => cb(); document.head.appendChild(s);
 }
-function clientInvoice(id) {
-  const r = ROWS.get(id); if (!r) return; const d = r.data, m = today();
-  const row = (k, v) => '<div style="display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #1e1e24;padding:8px 0"><span style="opacity:.6">' + k + '</span><span style="font-weight:700">' + v + '</span></div>';
+function makeQR(text, cb) {
+  withLib('QRCode', 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js', () => {
+    if (!window.QRCode) return cb('');
+    const div = document.createElement('div'); div.style.cssText = 'position:fixed;left:-9999px;top:0'; document.body.appendChild(div);
+    try { new QRCode(div, { text, width: 240, height: 240, colorDark: '#0b0b0d', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M }); }
+    catch (e) { div.remove(); return cb(''); }
+    setTimeout(() => { const cv = div.querySelector('canvas'), img = div.querySelector('img'); const u = cv ? cv.toDataURL('image/png') : (img ? img.src : ''); div.remove(); cb(u); }, 90);
+  });
+}
+function buildInvoiceNode(d) {
+  const line = (k, v) => '<div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:8px 11px"><div style="font-size:11px;opacity:.55;margin-bottom:2px">' + k + '</div><div style="font-size:14px;font-weight:700">' + v + '</div></div>';
+  const qr = d.qr ? '<img src="' + d.qr + '" style="width:168px;height:168px;border-radius:14px;background:#fff;padding:10px;display:block">' : '';
   const node = document.createElement('div');
-  node.style.cssText = 'position:fixed;left:-9999px;top:0;width:640px;background:#0b0b0d;color:#fff;font-family:inherit;padding:34px;border-radius:18px;direction:rtl';
+  node.style.cssText = 'position:fixed;left:-9999px;top:0;width:500px;background:linear-gradient(160deg,#0e1016 0%,#0b0b0d 55%,#0d1420 100%);color:#fff;font-family:inherit;padding:22px;border-radius:18px;direction:rtl;box-shadow:0 0 0 1px rgba(255,255,255,.05) inset';
   node.innerHTML =
-    '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #2a2a30;padding-bottom:16px;margin-bottom:20px">' +
-      '<div style="font-size:30px;font-weight:800;letter-spacing:1px">OFF<span style="color:#4da3ff">GRID</span></div>' +
-      '<div style="text-align:left"><div style="font-size:19px;font-weight:700">فاتورة اشتراك</div><div style="opacity:.6;font-size:13px">' + dshort(m) + '</div></div>' +
+    '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px">' +
+      '<div><div style="font-size:26px;font-weight:900;letter-spacing:1px;line-height:1">OFF<span style="color:#5b9dff">GIRID</span><span style="font-size:15px;opacity:.75;font-weight:800">.vid</span></div><div style="font-size:10px;letter-spacing:2px;opacity:.5;margin-top:4px">صناعة محتوى احترافي</div></div>' +
+      '<div style="text-align:left"><span style="display:inline-block;background:#5b9dff;color:#06101f;font-weight:800;font-size:11px;letter-spacing:1px;padding:5px 10px;border-radius:999px">فاتورة اشتراك</span><div style="opacity:.6;font-size:12px;margin-top:6px">' + esc(d.monthLabel) + '</div></div>' +
     '</div>' +
-    '<div style="font-size:15px">' +
-      row('العميل', esc(d.n || '—')) +
-      (d.p ? row('التليفون', esc(d.p)) : '') +
-      row('قيمة الاشتراك الشهري', money(+d.t || 0)) +
-      (d.r ? row('عدد الريلز', esc(d.r) + ' ريل') : '') +
-      (d.st ? row('بداية الاشتراك', dshort(d.st)) : '') +
-      (d.plan ? row('مدة الاشتراك', esc(d.plan) + ' شهر') : '') +
+    '<div style="background:linear-gradient(135deg,rgba(91,157,255,.18),rgba(91,157,255,.04));border:1px solid rgba(91,157,255,.25);border-radius:14px;padding:14px 16px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center">' +
+      '<div><div style="font-size:12px;opacity:.6;margin-bottom:3px">العميل</div><div style="font-size:19px;font-weight:800">' + esc(d.n || '—') + '</div>' + (d.p ? '<div style="font-size:12px;opacity:.6;margin-top:2px">' + esc(d.p) + '</div>' : '') + '</div>' +
+      '<div style="text-align:left"><div style="font-size:12px;opacity:.6;margin-bottom:3px">قيمة الاشتراك الشهري</div><div style="font-size:27px;font-weight:800;color:#5b9dff;font-variant-numeric:tabular-nums;letter-spacing:.5px;direction:ltr">' + (+d.t || 0).toLocaleString('en-US') + ' <span style=\"font-size:15px;opacity:.75\">ج</span></div></div>' +
     '</div>' +
-    '<div style="margin-top:22px;background:#141418;border:1px solid #2a2a30;border-radius:12px;padding:16px">' +
-      '<div style="font-weight:700;margin-bottom:8px;color:#4da3ff">بنود الاتفاق</div>' +
-      '<div style="font-size:13.5px;line-height:1.9;opacity:.92;white-space:pre-line">' + esc(invTerms()) + '</div>' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">' +
+      (d.r ? line('عدد الريلز', esc(d.r) + ' ريل') : '') +
+      (d.plan ? line('مدة الاشتراك', esc(d.plan) + ' شهر') : '') +
+      (d.st ? line('بداية الاشتراك', dshort(d.st)) : '') +
+      line('تاريخ الفاتورة', dshort(d.date)) +
     '</div>' +
-    '<div style="margin-top:22px;text-align:center;opacity:.55;font-size:12px">OFFGRID STUDIO · الحوامدية، الجيزة</div>';
-  document.body.appendChild(node);
-  toast('بيجهّز الفاتورة…');
-  withH2C(() => {
-    html2canvas(node, { backgroundColor: '#0b0b0d', scale: 2 }).then(cv => {
+    ((d.u || d.pw) ? '<div style="background:rgba(91,157,255,.08);border:1px dashed rgba(91,157,255,.45);border-radius:12px;padding:12px 14px;margin-bottom:12px">' +
+      '<div style="font-weight:800;margin-bottom:6px;color:#5b9dff;font-size:13px">بيانات حسابك عندنا</div>' +
+      '<div style="font-size:14px;line-height:1.7;direction:ltr;text-align:right">user : <b>' + esc(d.u || '—') + '</b><br>password : <b>' + esc(d.pw || '—') + '</b></div></div>' : '') +
+    '<div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 14px;margin-bottom:12px">' +
+      '<div style="font-weight:800;margin-bottom:6px;color:#5b9dff;font-size:13px">بنود الاتفاق</div>' +
+      '<div style="font-size:12.5px;line-height:1.75;opacity:.9;white-space:pre-line">' + esc(d.terms) + '</div>' +
+    '</div>' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid rgba(255,255,255,.08);padding-top:14px;margin-bottom:12px">' +
+      '<div style="display:flex;align-items:center;gap:12px">' + qr + (qr ? '<div style="font-size:10px;opacity:.5">امسح<br>للمتابعة</div>' : '') + '</div>' +
+      '<div style="text-align:left;opacity:.65;font-size:11px;line-height:1.7">OFFGIRID.vid<br>الحوامدية، الجيزة<br>محتوى بيكبّر بيزنسك 🚀</div>' +
+    '</div>' +
+    '<div style="background:rgba(229,72,77,.12);border:1px solid rgba(229,72,77,.5);color:#ff8a8d;border-radius:11px;padding:10px 12px;text-align:center;font-size:12px;line-height:1.7">⚠️ <b>ممنوع مشاركة الصورة دي مع أي حد</b><br><span style="opacity:.9">السبب: فيها بيانات دخول حسابك (user / password)، وأي حد توصله الصورة يقدر يدخل بحسابك ويشوف بياناتك — فحافظ عليها لنفسك</span></div>';
+  return node;
+}
+function dlInvoice(node, fname) {
+  document.body.appendChild(node); toast('بيجهّز الفاتورة…');
+  withLib('html2canvas', 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', () => {
+    if (!window.html2canvas) { node.remove(); toast('محتاج نت أول مرة بس'); return; }
+    html2canvas(node, { backgroundColor: null, scale: 2 }).then(cv => {
       node.remove();
-      const a = document.createElement('a');
-      a.download = 'فاتورة-' + (d.n || 'عميل') + '-' + m + '.png';
-      a.href = cv.toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove();
-      toast('اتحملت صورة الفاتورة ✓');
+      cv.toBlob(blob => {
+        if (!blob) { toast('حصل خطأ'); return; }
+        const url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000); toast('اتحمّلت الفاتورة ✓');
+      }, 'image/png');
     }).catch(() => { node.remove(); toast('حصل خطأ في التصوير'); });
+  });
+}
+function clientInvoice(cid) {
+  const c = ROWS.get(cid); if (!c) return; const d = c.data, m = today(), id = nid();
+  saveRec('inv', id, { cn: d.n || '', a: +d.t || 0, u: '', pw: '', mo: dshort(m), at: m, terms: invTerms(), cid: cid });
+  toast('اتعملت فاتورة — ضيف اليوزر والباسورد واحفظ الصورة'); render(); openRec(id);
+}
+function invDownload(id) {
+  const r = ROWS.get(id); if (!r) return; const v = r.data;
+  const c = (v.cid && ROWS.get(v.cid)) ? ROWS.get(v.cid).data : {};
+  makeQR(SYS_URL, (qr) => {
+    const d = { n: v.cn || c.n || '', p: c.p || '', t: (v.a != null ? v.a : c.t), r: c.r, st: c.st, plan: c.plan, u: v.u || '', pw: v.pw || '', terms: v.terms || invTerms(), date: v.at || today(), monthLabel: v.mo || dshort(v.at || today()), qr };
+    dlInvoice(buildInvoiceNode(d), 'invoice-' + (v.cn || 'client') + '-' + String(v.at || '').slice(0, 7) + '.png');
   });
 }
 
