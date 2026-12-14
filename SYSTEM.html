@@ -1854,8 +1854,8 @@ function buildInvoiceNode(d) {
   node.style.cssText = 'position:fixed;left:-9999px;top:0;width:500px;background:linear-gradient(160deg,#0e1016 0%,#0b0b0d 55%,#0d1420 100%);color:#fff;font-family:inherit;padding:22px;border-radius:18px;direction:rtl;box-shadow:0 0 0 1px rgba(255,255,255,.05) inset';
   node.innerHTML =
     '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px">' +
-      '<div><div style="font-size:26px;font-weight:900;letter-spacing:1px;line-height:1">OFF<span style="color:#5b9dff">GIRID</span><span style="font-size:15px;opacity:.75;font-weight:800">.vid</span></div><div style="font-size:10px;letter-spacing:2px;opacity:.5;margin-top:4px">صناعة محتوى احترافي</div></div>' +
-      '<div style="text-align:left"><span style="display:inline-block;background:#5b9dff;color:#06101f;font-weight:800;font-size:11px;letter-spacing:1px;padding:5px 10px;border-radius:999px">فاتورة اشتراك</span><div style="opacity:.6;font-size:12px;margin-top:6px">' + esc(d.monthLabel) + '</div></div>' +
+      '<div><div style="font-size:26px;font-weight:900;letter-spacing:1px;line-height:1">OFF<span style="color:#5b9dff">GIRID</span><span style="font-size:15px;opacity:.75;font-weight:800">.vid</span></div><div style="font-size:11px;opacity:.55;margin-top:5px">صناعة محتوى احترافي</div></div>' +
+      '<div style="text-align:left"><span style="display:inline-block;background:#5b9dff;color:#06101f;font-weight:800;font-size:12px;padding:5px 11px;border-radius:999px">فاتورة اشتراك</span><div style="opacity:.6;font-size:12px;margin-top:6px">' + esc(d.monthLabel) + '</div></div>' +
     '</div>' +
     '<div style="background:linear-gradient(135deg,rgba(91,157,255,.18),rgba(91,157,255,.04));border:1px solid rgba(91,157,255,.25);border-radius:14px;padding:14px 16px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center">' +
       '<div><div style="font-size:12px;opacity:.6;margin-bottom:3px">العميل</div><div style="font-size:19px;font-weight:800">' + esc(d.n || '—') + '</div>' + (d.p ? '<div style="font-size:12px;opacity:.6;margin-top:2px">' + esc(d.p) + '</div>' : '') + '</div>' +
