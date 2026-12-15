@@ -21,9 +21,31 @@ input:focus,select:focus,textarea:focus{border-color:var(--ac)}
 .mu{color:var(--mu)}.sm{font-size:13px}.b{font-weight:700}
 svg.i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 /* شاشة الدخول */
-#auth{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;padding:calc(var(--st) + 30px) 24px calc(var(--sb) + 30px);gap:12px;background:radial-gradient(120% 80% at 50% 0%,#14213d 0%,var(--bg) 60%)}
+#auth{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;padding:calc(var(--st) + 30px) 24px calc(var(--sb) + 30px);gap:12px;overflow:hidden;perspective:1300px;background:radial-gradient(130% 90% at 50% -10%,#1b3a6b 0%,#122a52 32%,#0b1426 62%,var(--bg) 100%)}
 #auth .logo{width:84px;height:84px;border-radius:22px;align-self:center;margin-bottom:6px}
-#auth h1{margin:0;text-align:center;font-size:28px;letter-spacing:1px}#auth p{margin:0 0 8px;text-align:center}
+#auth h1{margin:0;text-align:center;font-size:28px;letter-spacing:1px;position:relative;z-index:2}#auth p{margin:0 0 8px;text-align:center;position:relative;z-index:2}
+#auth .orb{position:absolute;border-radius:50%;filter:blur(14px);opacity:.55;pointer-events:none;z-index:1;background:radial-gradient(circle at 32% 28%,#8fb6ff,#3f6fd1 45%,#1b3b78 75%)}
+#auth .orb.o1{width:150px;height:150px;top:9%;left:-34px;animation:fl1 9s ease-in-out infinite}
+#auth .orb.o2{width:90px;height:90px;top:16%;right:-18px;opacity:.5;animation:fl2 11s ease-in-out infinite}
+#auth .orb.o3{width:210px;height:210px;bottom:-60px;right:-40px;opacity:.4;animation:fl1 13s ease-in-out infinite}
+#auth .orb.o4{width:70px;height:70px;bottom:20%;left:-10px;opacity:.45;animation:fl2 8s ease-in-out infinite}
+@keyframes fl1{0%,100%{transform:translateY(0) translateX(0)}50%{transform:translateY(26px) translateX(14px)}}
+@keyframes fl2{0%,100%{transform:translateY(0) translateX(0)}50%{transform:translateY(-22px) translateX(-12px)}}
+.authflip{position:relative;width:100%;max-width:370px;align-self:center;z-index:2;transition:transform .9s cubic-bezier(.45,.05,.2,1);transform-style:preserve-3d}
+.authflip.flip{transform:rotateY(180deg)}
+.aface{border-radius:24px;padding:22px 20px;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:linear-gradient(150deg,rgba(60,96,170,.34),rgba(16,26,52,.52));border:1px solid rgba(135,170,255,.24);box-shadow:0 26px 70px -24px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,255,255,.1);backdrop-filter:blur(20px) saturate(1.3);-webkit-backdrop-filter:blur(20px) saturate(1.3)}
+.aface.afront{position:relative;display:flex;flex-direction:column;gap:10px}
+.aface.aback{position:absolute;inset:0;transform:rotateY(180deg);display:flex;flex-direction:column;justify-content:center;text-align:center;gap:4px}
+#auth .afront input{background:rgba(10,18,36,.55);border:1px solid rgba(135,170,255,.22)}
+.wok{width:58px;height:58px;border-radius:50%;margin:0 auto 4px;display:flex;align-items:center;justify-content:center;font-size:28px;color:#fff;background:linear-gradient(145deg,#3f8bff,#2f6fe0);box-shadow:0 10px 26px -8px rgba(47,111,224,.8);animation:wpop .5s cubic-bezier(.2,1.3,.4,1) .35s both}
+@keyframes wpop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+.wrow{display:flex;justify-content:space-between;align-items:center;gap:10px;background:rgba(10,18,36,.4);border:1px solid rgba(135,170,255,.16);border-radius:12px;padding:9px 13px;margin-top:8px;text-align:right}
+.wrow span{font-size:12px;opacity:.6}.wrow b{font-size:14px}
+@keyframes domFall{0%{transform:rotate(0) translateY(0)}28%{transform:rotate(-8deg) translateY(3px)}52%{transform:rotate(7deg) translateY(6px)}74%{transform:rotate(-4deg) translateY(3px)}100%{transform:rotate(0) translateY(0)}}
+.afront .dom{animation:domFall .56s cubic-bezier(.36,.07,.3,1) both;border-color:#e5484d !important;box-shadow:0 0 0 1px #e5484d,0 10px 22px -8px rgba(229,72,77,.55) !important}
+@keyframes okPulse{0%{box-shadow:0 0 0 0 rgba(48,164,108,.55)}100%{box-shadow:0 0 0 15px rgba(48,164,108,0)}}
+.afront .okp{border-color:#30a46c !important;animation:okPulse .55s ease both}
+#amsg.err{color:#ff6b6e;font-weight:700;text-align:center;font-size:13px;margin-top:2px}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--ac);color:#fff;font-weight:700;border-radius:14px;padding:14px 18px;font-size:17px}
 .btn.g{background:var(--card2);color:var(--tx)}.btn.r{background:rgba(255,91,91,.14);color:var(--bad)}.btn:disabled{opacity:.5}
 #amsg{color:var(--bad);text-align:center;min-height:22px;font-size:14px}
@@ -191,8 +213,8 @@ body.sh #shade{opacity:1;pointer-events:auto}body.sh #sheet{transform:none}
 #auth{position:fixed}
 </style></head><body>
 
-<div id="auth"><button id="aback" class="plog" style="position:absolute;top:calc(var(--st) + 14px);right:16px" onclick="pubShow()"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M9 6l6 6-6 6"/></svg> العروض والخدمات</button><h1><span class="wm" style="font-size:46px">OFF<b>GRID</b></span></h1><p class="mu" style="margin-top:-6px">OFFGRID STUDIO</p><p class="mu" id="alead">بحمّل…</p>
- <div id="aform" style="display:none;flex-direction:column;gap:10px"></div><div id="amsg"></div></div>
+<div id="auth"><span class="orb o1"></span><span class="orb o2"></span><span class="orb o3"></span><span class="orb o4"></span><button id="aback" class="plog" style="position:absolute;top:calc(var(--st) + 14px);right:16px;z-index:3" onclick="pubShow()"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M9 6l6 6-6 6"/></svg> العروض والخدمات</button><h1><span class="wm" style="font-size:46px">OFF<b>GIRID</b><span style="font-size:20px;opacity:.8;font-weight:800">.vid</span></span></h1><p class="mu" style="margin-top:-6px">صناعة محتوى احترافي</p>
+ <div id="authcard" class="authflip"><div class="aface afront"><p class="mu" id="alead" style="margin:0 0 4px">بحمّل…</p><div id="aform" style="display:none;flex-direction:column;gap:10px"></div><div id="amsg"></div></div><div class="aface aback" id="awelcome"></div></div></div>
 
 <div id="pub"></div>
 <div id="portal"></div>
@@ -1067,26 +1089,61 @@ function accCard(r) {
 
 /* ---------- الدخول ---------- */
 function authUI(mode, msg) {
+  const _ac = $('authcard'); if (_ac) { _ac.classList.remove('flip'); _ac.style.minHeight = ''; }
   $('auth').style.display = 'flex'; $('app').style.display = 'none'; $('portal').style.display = 'none'; $('pub').style.display = 'none'; const f = $('aform'); $('amsg').textContent = msg || '';
   $('aback').style.display = mode === 'setup' ? 'none' : '';
   if (!mode) { f.style.display = 'none'; return; }
   f.style.display = 'flex';
-  if (mode === 'login') { $('alead').textContent = 'دخول العملاء وفريق OFFGRID — مرة واحدة بس'; f.innerHTML = '<input id="lu" class="en" placeholder="اسم الدخول" autocapitalize="off" autocorrect="off"><input id="lp" type="password" placeholder="كلمة السر"><button class="btn" id="lb" onclick="doLogin()">دخول</button>'; $('lp').onkeydown = e => { if (e.key === 'Enter') doLogin(); }; }
+  if (mode === 'login') { $('alead').textContent = 'دخول العملاء وفريق OFFGIRID.vid — مرة واحدة بس'; f.innerHTML = '<input id="lu" class="en" placeholder="اسم الدخول" autocapitalize="off" autocorrect="off"><input id="lp" type="password" placeholder="كلمة السر"><button class="btn" id="lb" onclick="doLogin()">دخول</button>'; $('lp').onkeydown = e => { if (e.key === 'Enter') doLogin(); }; }
   else { $('alead').textContent = 'أول مرة: اعمل حساب المدير'; f.innerHTML = '<input id="sn" placeholder="اسمك"><input id="su" class="en" placeholder="اسم الدخول (إنجليزي)" autocapitalize="off"><input id="sp" type="password" placeholder="كلمة السر"><button class="btn" id="lb" onclick="doSetup()">ابدأ</button>'; }
+}
+function authShake() {
+  const els = Array.prototype.slice.call($('aform').children);
+  els.forEach((el, i) => { el.classList.remove('dom', 'okp'); el.style.animationDelay = (i * 0.08) + 's'; void el.offsetWidth; el.classList.add('dom'); });
+  const m = $('amsg'); m.classList.add('err');
+  try { if (navigator.vibrate) navigator.vibrate([25, 40, 25]); } catch (e) { /* */ }
+  setTimeout(() => els.forEach(el => { el.classList.remove('dom'); el.style.animationDelay = ''; }), 820);
+}
+function authOk() {
+  $('amsg').classList.remove('err');
+  Array.prototype.slice.call($('aform').children).forEach(el => { el.classList.remove('dom'); el.classList.add('okp'); });
+}
+function fillWelcome() {
+  const nm = (ME && ME.name) || '', role = ME && ME.client ? 'عميل OFFGIRID.vid' : (ME && ME.admin ? 'مدير النظام' : 'فريق OFFGIRID.vid');
+  $('awelcome').innerHTML = '<div class="wok">✓</div>' +
+    '<div style="font-size:11px;letter-spacing:2px;opacity:.55;margin-top:6px">OFFGIRID.vid</div>' +
+    '<h2 style="margin:4px 0 2px;font-size:25px">أهلاً، ' + esc(nm) + ' 👋</h2>' +
+    '<p class="mu" style="margin:0;font-size:13px">' + esc(role) + '</p>' +
+    '<div style="margin-top:6px">' +
+      '<div class="wrow"><span>اسم الدخول</span><b class="en">' + esc((ME && ME.u) || '') + '</b></div>' +
+      (ME && ME.admin ? '<div class="wrow"><span>الصلاحية</span><b>مدير — تحكّم كامل</b></div>' : '<div class="wrow"><span>الحالة</span><b>مفعّل ✓</b></div>') +
+    '</div>' +
+    '<p class="mu sm" style="margin-top:12px">بنجهّزلك السيستم…</p>';
+}
+function welcomeFlip() {
+  return new Promise(res => {
+    const c = $('authcard'); if (!c) return res();
+    fillWelcome(); c.style.minHeight = c.offsetHeight + 'px';
+    requestAnimationFrame(() => { requestAnimationFrame(() => c.classList.add('flip')); });
+    setTimeout(res, 1750);
+  });
 }
 async function doLogin() {
   const u = normU($('lu').value), p = $('lp').value; if (!u || !p) return authUI('login', 'اكتب اسم الدخول وكلمة السر');
   $('lb').disabled = true;
-  try { const j = await api('/auth/v1/token?grant_type=password', { method: 'POST', auth: false, body: { email: u2e(u), password: PW(p) } }); setSes(j); await enter(true); }
-  catch (e) { $('lb').disabled = false; $('amsg').textContent = errAr(e); }
+  try {
+    const j = await api('/auth/v1/token?grant_type=password', { method: 'POST', auth: false, body: { email: u2e(u), password: PW(p) } }); setSes(j);
+    await loadMe(); authOk(); await new Promise(r => setTimeout(r, 420)); await welcomeFlip(); await enter(false);
+  }
+  catch (e) { $('lb').disabled = false; if (e.noMember) { needLogin(); $('amsg').textContent = e.message; } else { $('amsg').textContent = errAr(e); authShake(); } }
 }
 async function doSetup() {
   const n = $('sn').value.trim(), u = normU($('su').value), p = $('sp').value;
-  if (!n || !okU(u) || p.length < 6) return $('amsg').textContent = 'اكتب اسمك واسم دخول إنجليزي وكلمة سر 6 حروف';
+  if (!n || !okU(u) || p.length < 6) { $('amsg').textContent = 'اكتب اسمك واسم دخول إنجليزي وكلمة سر 6 حروف'; return authShake(); }
   $('lb').disabled = true;
   try { const j = await api('/auth/v1/signup', { method: 'POST', auth: false, body: { email: u2e(u), password: PW(p), data: { name: n } } }); if (!j.access_token) throw new Error('محتاج تقفل Confirm email في Supabase'); setSes(j);
-    const ok = await api('/rest/v1/rpc/claim_admin', { method: 'POST', body: { p_username: u, p_name: n } }); if (ok !== true) throw new Error('فيه مدير متسجل بالفعل'); await enter(true); }
-  catch (e) { $('lb').disabled = false; $('amsg').textContent = errAr(e); }
+    const ok = await api('/rest/v1/rpc/claim_admin', { method: 'POST', body: { p_username: u, p_name: n } }); if (ok !== true) throw new Error('فيه مدير متسجل بالفعل'); await loadMe(); authOk(); await new Promise(r => setTimeout(r, 420)); await welcomeFlip(); await enter(false); }
+  catch (e) { $('lb').disabled = false; $('amsg').textContent = errAr(e); authShake(); }
 }
 function needLogin() { SES = null; try { localStorage.removeItem('og-session'); } catch (e) { /* */ } authUI('login', 'محتاج تسجّل دخول تاني — بياناتك اللي على الجهاز محفوظة'); }
 async function loadMe() {
