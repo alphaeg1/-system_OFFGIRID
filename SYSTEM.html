@@ -46,6 +46,14 @@ svg.i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-widt
 @keyframes okPulse{0%{box-shadow:0 0 0 0 rgba(48,164,108,.55)}100%{box-shadow:0 0 0 15px rgba(48,164,108,0)}}
 .afront .okp{border-color:#30a46c !important;animation:okPulse .55s ease both}
 #amsg.err{color:#ff6b6e;font-weight:700;text-align:center;font-size:13px;margin-top:2px}
+@keyframes secIn{0%{opacity:0;transform:translateY(16px) scale(.986)}100%{opacity:1;transform:translateY(0) scale(1)}}
+#main.secin{animation:secIn .4s cubic-bezier(.2,.72,.2,1);transform-origin:center top}
+@keyframes shim{100%{background-position:-200% 0}}
+.sk{background:linear-gradient(100deg,var(--card) 28%,rgba(140,170,230,.14) 50%,var(--card) 72%);background-size:200% 100%;animation:shim 1.25s linear infinite;border-radius:10px}
+.skrow{display:flex;align-items:center;gap:12px;padding:14px;border-radius:16px;background:var(--card);margin-bottom:10px}
+.skc{width:42px;height:42px;border-radius:12px;flex:0 0 auto}
+.skl{height:12px;border-radius:7px}
+.sktile{height:90px;border-radius:18px}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--ac);color:#fff;font-weight:700;border-radius:14px;padding:14px 18px;font-size:17px}
 .btn.g{background:var(--card2);color:var(--tx)}.btn.r{background:rgba(255,91,91,.14);color:var(--bad)}.btn:disabled{opacity:.5}
 #amsg{color:var(--bad);text-align:center;min-height:22px;font-size:14px}
@@ -291,7 +299,7 @@ const DEF = { v: 1, sections: [
 const TYPES = { text: 'كلام', number: 'رقم', money: 'فلوس', date: 'تاريخ', check: 'صح/غلط', select: 'اختيارات', phone: 'تليفون', link: 'من قسم تاني', percent: 'نسبة %' };
 
 /* ---------- الحالة ---------- */
-let ROWS = new Map(), OUT = new Map(), SES = null, ME = null, LAST = '', LASTFULL = 0, syncing = false, syncErr = '', VIEW = { tab: 'home', q: '', f: 'all', m: today().slice(0, 7) }, SAVE_T = 0, POLL = 0;
+let ROWS = new Map(), OUT = new Map(), SES = null, ME = null, LAST = '', LASTFULL = 0, syncing = false, syncErr = '', VIEW = { tab: 'home', q: '', f: 'all', m: today().slice(0, 7) }, SAVE_T = 0, POLL = 0, FIRSTSYNC = true;
 let CFG = () => { const r = ROWS.get('cfg'); return r && r.data && Array.isArray(r.data.sections) ? r.data : DEF; };
 const SEC = k => CFG().sections.find(s => s.k === k);
 const recs = k => { const a = []; ROWS.forEach(r => { if (r.coll === k) a.push(r); }); return a; };
@@ -393,7 +401,7 @@ async function sync(full) {
   if (ME && ME.client) { if (!full && Date.now() - LCP < 25000) return; LCP = Date.now(); return clientPull(); }
   if (syncing || !SES || !navigator.onLine) { syncStatus(); return; }
   syncing = true; syncStatus();
-  try { await flush(); await pull(full || Date.now() - LASTFULL > 180000); syncErr = ''; }
+  try { await flush(); await pull(full || Date.now() - LASTFULL > 180000); syncErr = ''; if (FIRSTSYNC) { FIRSTSYNC = false; CHANGED = true; } }
   catch (e) { console.error(e); syncErr = e.dead ? 'dead' : errAr(e); if (e.dead) { syncing = false; return needLogin(); } }
   syncing = false; syncStatus(); if (CHANGED) { CHANGED = false; render(); } inboxTick();
 }
@@ -556,7 +564,14 @@ let SHEET_ACT = null;
 function sheet(title, body, act, actFn) { $('shT').textContent = title; $('shB').innerHTML = body; $('shA').textContent = act || 'قفل'; SHEET_ACT = actFn || closeSheet; $('shA').onclick = () => SHEET_ACT(); document.body.classList.add('sh'); $('shB').scrollTop = 0; }
 function closeSheet() { document.body.classList.remove('sh'); document.activeElement && document.activeElement.blur && document.activeElement.blur(); }
 const navTabs = () => [{ k: 'home', n: 'الرئيسية', i: 'home' }, { k: 'week', n: 'الأسبوع', i: 'cal' }].concat(CFG().sections.filter(s => s.tab && !s.hidden).slice(0, 3).map(s => ({ k: s.k, n: s.n, i: s.i }))).concat([{ k: 'more', n: 'المزيد', i: 'more' }]);
-function go(t) { VIEW.tab = t; VIEW.q = ''; VIEW.f = 'all'; $('main').scrollTop = 0; render(); $('main').scrollTop = 0; }
+function go(t) { VIEW.tab = t; VIEW.q = ''; VIEW.f = 'all'; $('main').scrollTop = 0; render(); $('main').scrollTop = 0; const m = $('main'); if (m) { m.classList.remove('secin'); void m.offsetWidth; m.classList.add('secin'); } }
+function dataEmpty() { for (const r of ROWS.values()) { if (r && r.coll && r.coll !== 'cfg' && r.coll !== 'meta' && r.coll !== 'pub' && r.coll !== 'members') return false; } return true; }
+function skelHtml() {
+  const tile = '<div class="sk sktile"></div>';
+  const row = '<div class="skrow"><div class="sk skc"></div><div style="flex:1;min-width:0"><div class="sk skl" style="width:55%;margin-bottom:9px"></div><div class="sk skl" style="width:35%"></div></div><div class="sk skl" style="width:52px;height:20px"></div></div>';
+  return '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">' + tile + tile + tile + tile + '</div>' +
+    '<div class="sk skl" style="width:42%;height:15px;margin:4px 2px 12px"></div>' + row + row + row + row + row;
+}
 // --- الشريط السفلي: كبسولة بتتبع الخانة الحالية + سحب بالصباع ---
 function navSet(html) {
   const n = $('nav'); if (!n) return;
@@ -603,10 +618,10 @@ function render() {
   if (!ME) return; const t = VIEW.tab, s = SEC(t);
   const tabs = navTabs(), inTabs = tabs.some(y => y.k === t);
   navSet(tabs.map(x => '<button class="' + (x.k === t || (!inTabs && x.k === 'more') ? 'on' : '') + '" data-k="' + x.k + '" onclick="navGo(\'' + x.k + '\',this)">' + ico(x.i) + '<span>' + esc(x.n) + '</span></button>').join(''));
-  $('ht').innerHTML = t === 'home' ? '<span class="wm">OFF<b>GRID</b></span>' : esc(t === 'more' ? 'المزيد' : t === 'week' ? 'جدول الأسبوع' : s ? s.n : '');
+  $('ht').innerHTML = t === 'home' ? '<span class="wm">OFF<b>GIRID</b><span style="font-size:.6em;opacity:.75;font-weight:800">.vid</span></span>' : esc(t === 'more' ? 'المزيد' : t === 'week' ? 'جدول الأسبوع' : s ? s.n : '');
   $('fab').style.display = t === 'more' ? 'none' : '';
   const mn = $('main'), st = mn.scrollTop, qf = document.activeElement && document.activeElement.id === 'q';
-  mn.innerHTML = t === 'home' ? homeHtml() : t === 'week' ? weekHtml() : t === 'more' ? moreHtml() : s ? listHtml(s) : '';
+  mn.innerHTML = (FIRSTSYNC && navigator.onLine && dataEmpty()) ? skelHtml() : (t === 'home' ? homeHtml() : t === 'week' ? weekHtml() : t === 'more' ? moreHtml() : s ? listHtml(s) : '');
   mn.scrollTop = st;
   const q = $('q'); if (q) { q.value = VIEW.q; if (qf) q.focus(); q.oninput = () => { VIEW.q = q.value; clearTimeout(window._qT); window._qT = setTimeout(() => { const o = $('q'), p = o ? o.selectionStart : 0; render(); const n = $('q'); if (n) { n.focus(); n.setSelectionRange(p, p); } }, 170); }; }
   syncStatus();
@@ -1154,7 +1169,7 @@ async function loadMe() {
   ME = { id: SES.user.id, name: m.name, u: m.username, admin: !a && (m.role === 'admin' || !!m.owner), owner: !!m.owner, client: a ? { cid: a.client, show: a.show || defShow() } : null }; IDB.put('kv', 'me', ME);
 }
 async function enter(fresh) {
-  try { if (fresh || !ME) await loadMe(); }
+  try { if (fresh || !ME) { if (fresh && !ME) { $('auth').style.display = 'none'; $('portal').style.display = 'none'; $('app').style.display = 'flex'; try { $('main').innerHTML = skelHtml(); } catch (e) { /* */ } } await loadMe(); } }
   catch (e) { if (e.noMember) { needLogin(); $('amsg').textContent = e.message; return; } if (!ME) { authUI('login', errAr(e)); return; } }
   if (ME.client) return showClient();
   $('auth').style.display = 'none'; $('portal').style.display = 'none'; $('app').style.display = 'flex'; render(); sync(true);
