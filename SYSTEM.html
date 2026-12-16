@@ -291,6 +291,8 @@ const DEF = { v: 1, sections: [
   { k: 'tasks', n: 'المهام', i: 'check', fields: [F('t', 'المهمة', 'text'), F('e', 'الموظف', 'link', { to: 'team' }), F('d', 'الميعاد', 'date'), F('done', 'اتعملت', 'check')] },
   { k: 'team', n: 'الفريق', i: 'team', fields: [F('n', 'الاسم', 'text'), F('j', 'الشغلانة', 'text'), F('s', 'المرتب', 'money'), F('lim', 'حد السحب الشهري', 'money')] },
   { k: 'wd', n: 'سحب الفريق', i: 'out', flow: 'out', fields: [F('e', 'الموظف', 'link', { to: 'team' }), F('a', 'المبلغ', 'money'), F('at', 'التاريخ', 'date')] },
+  { k: 'ded', n: 'خصومات الفريق', i: 'debt', fields: [F('e', 'الموظف', 'link', { to: 'team' }), F('a', 'المبلغ', 'money'), F('r', 'السبب', 'text'), F('dt', 'التاريخ', 'date')] },
+  { k: 'bonus', n: 'حوافز الفريق', i: 'star', fields: [F('e', 'الموظف', 'link', { to: 'team' }), F('a', 'المبلغ', 'money'), F('r', 'السبب', 'text'), F('dt', 'التاريخ', 'date')] },
   { k: 'debts', n: 'الديون', i: 'debt', fields: [F('n', 'الاسم', 'text'), F('a', 'المبلغ', 'money'), F('r', 'السبب', 'text'), F('paid', 'اتدفعت', 'check')] },
   { k: 'shorts', n: 'نواقص المكتب', i: 'box', fields: [F('t', 'الحاجة', 'text'), F('a', 'السعر', 'money'), F('done', 'اتشترت', 'check')] },
   { k: 'discs', n: 'خصومات العملاء', i: 'tag', hidden: 1, fields: [F('c', 'العميل', 'link', { to: 'clients' }), F('p', 'النسبة', 'percent'), F('r', 'السبب', 'text')] },
@@ -879,7 +881,7 @@ function homeHtml() {
   let pend = 0; cs.forEach(s => { const cf = fOf(s, 'check'), mf = fOf(s, 'money'); if (s.defer) { pend += sum(recs(s.k), r => defRem(r.data)); return; } if (s.flow === 'in' && cf && mf) pend += sum(recs(s.k).filter(r => !r.data[cf.k]), r => r.data[mf.k]); });
   const recent = [...ROWS.values()].filter(r => SEC(r.coll) && !SEC(r.coll).hidden).sort((a, b) => (b.at || '') < (a.at || '') ? -1 : 1).slice(0, 6);
   const inst = !navigator.standalone && /iphone|ipad/i.test(navigator.userAgent) && !window.matchMedia('(display-mode: standalone)').matches;
-  return vaultCard() + '<button class="btn g" style="width:100%;margin-bottom:12px;font-size:16px;padding:14px" onclick="quickCapture()">' + ico('spark', 19) + ' تسجيل سريع بالكلام</button>' + (canMoney() ? '<button class="btn g" style="width:100%;margin-bottom:12px" onclick="acctDetails()">' + ico('in', 17) + ' تفاصيل الحسابات — كل جنيه موجود فين</button>' : '') + inboxCard() + (inst ? '<div id="inst" style="display:block"><b>نزّل الأبلكيشن على الشاشة الرئيسية</b>دوس على زرار المشاركة تحت في Safari وبعدين «إضافة إلى الشاشة الرئيسية». بعدها افتحه من الأيقونة.</div>' : '') +
+  return vaultCard() + '<button class="btn g" style="width:100%;margin-bottom:12px;font-size:16px;padding:14px" onclick="quickCapture()">' + ico('spark', 19) + ' تسجيل سريع بالكلام</button>' + (canMoney() ? '<button class="btn g" style="width:100%;margin-bottom:12px" onclick="acctDetails()">' + ico('in', 17) + ' تفاصيل الحسابات — كل جنيه موجود فين</button><button class="btn g" style="width:100%;margin-bottom:12px" onclick="obligations()">' + ico('debt', 17) + ' المطلوب مني — مرتبات وديون آخر الشهر</button>' : '') + inboxCard() + (inst ? '<div id="inst" style="display:block"><b>نزّل الأبلكيشن على الشاشة الرئيسية</b>دوس على زرار المشاركة تحت في Safari وبعدين «إضافة إلى الشاشة الرئيسية». بعدها افتحه من الأيقونة.</div>' : '') +
     '<div class="month"><button onclick="mv(-1)" aria-label="الشهر اللي فات">' + ico('r', 18) + '</button><b>' + mName(m) + '</b><button onclick="mv(1)" aria-label="الشهر الجاي">' + ico('l', 18) + '</button></div>' +
     '<div class="big"><div class="k w" onclick="calcInfo(\'net\')"><div class="l">صافي الدخل الشهري <span style="opacity:.7;font-size:11.5px">· الدخل الثابت − المصروفات (من غير المقدم والمؤخر)</span></div><div class="v num ' + (c.net < 0 ? 'bad' : '') + '">' + money(c.net) + '</div></div>' +
     '<div class="k" onclick="calcInfo(\'fixed\')"><div class="l">دخل ثابت</div><div class="v num ok">' + money(c.fixed) + '</div>' + (c.other ? '<div class="mu sm">+ دخل تاني ' + money(c.other) + '</div>' : '') + '</div><div class="k" onclick="calcInfo(\'out\')"><div class="l">اللي اتصرف</div><div class="v num bad">' + money(c.out) + '</div></div>' +
@@ -1928,12 +1930,54 @@ moreHtml = function () {
 
 /* المرتب: كام، سحب كام الشهر ده، وباقي كام */
 function payCard(t) {
-  const sal = +t.data.s || 0, m = today().slice(0, 7), W = recs('wd').filter(r => r.data.e === t.id), wm = W.filter(r => String(r.data.at || r.at || '').slice(0, 7) === m), took = sum(wm, r => r.data.a);
-  const lim = +t.data.lim || 0, cap = lim > 0 ? lim : sal, left = cap - took, over = took - cap;
+  const sal = +t.data.s || 0, m = today().slice(0, 7);
+  const wm = recs('wd').filter(r => r.data.e === t.id && String(r.data.at || r.at || '').slice(0, 7) === m), took = sum(wm, r => r.data.a);
+  const dm = recs('ded').filter(r => r.data.e === t.id && String(r.data.dt || r.at || '').slice(0, 7) === m), ded = sum(dm, r => r.data.a);
+  const bm = recs('bonus').filter(r => r.data.e === t.id && String(r.data.dt || r.at || '').slice(0, 7) === m), bon = sum(bm, r => r.data.a);
+  const lim = +t.data.lim || 0, base = lim > 0 ? lim : sal, cap = base - ded + bon, left = cap - took, over = took - cap;
+  const chips = (arr, sign, cls) => arr.length ? '<div class="list" style="margin-bottom:12px">' + arr.map(r => '<div class="it"><div class="tx" style="min-width:0"><div class="t1 ' + cls + '">' + sign + ' ' + money(r.data.a || 0) + '</div><div class="t2">' + esc(r.data.r || '—') + (r.data.dt ? ' · ' + dshort(r.data.dt) : '') + '</div></div><button class="btn r" style="padding:6px 11px;font-size:13px" onclick="delRec(\'' + r.id + '\');toast(\'اتشال ✓\');openRec(\'' + t.id + '\')">' + ico('x', 14) + ' شيل</button></div>').join('') + '</div>' : '';
   return '<div class="big" style="margin-bottom:12px"><div class="k w"><div class="l">مرتب ' + esc(t.data.n || '') + ' — ' + mName(m) + '</div><div class="v num">' + money(sal) + '</div></div>' +
-    '<div class="k"><div class="l">حد السحب الشهري</div><div class="v num">' + (lim > 0 ? money(lim) : 'من المرتب (' + money(sal) + ')') + '</div></div>' +
+    (ded > 0 ? '<div class="k"><div class="l">خصومات الشهر ده</div><div class="v num bad">− ' + money(ded) + '</div><div class="mu sm">' + dm.length + ' خصم</div></div>' : '') +
+    (bon > 0 ? '<div class="k"><div class="l">حوافز الشهر ده</div><div class="v num ok">+ ' + money(bon) + '</div><div class="mu sm">' + bm.length + ' حافز</div></div>' : '') +
+    (ded > 0 || bon > 0 ? '<div class="k"><div class="l">صافي المستحق</div><div class="v num ok">' + money(sal - ded + bon) + '</div></div>' : '') +
+    '<div class="k"><div class="l">حد السحب الشهري' + (ded > 0 || bon > 0 ? ' (بعد التعديل)' : '') + '</div><div class="v num">' + (lim > 0 ? money(cap) : 'من المرتب (' + money(cap) + ')') + '</div></div>' +
     '<div class="k"><div class="l">سحب الشهر ده</div><div class="v num bad">' + money(took) + '</div><div class="mu sm">' + wm.length + ' مرة</div></div><div class="k"><div class="l">باقي في الحد</div><div class="v num ' + (left < 0 ? 'bad' : 'ok') + '">' + money(left) + '</div></div></div>' +
-    (over > 0 ? '<div class="card" style="margin-bottom:12px;border:1px solid #e5484d;background:rgba(229,72,77,.12);color:#e5484d;font-weight:700;text-align:center;padding:12px">⚠️ فوق الحد بـ ' + money(over) + '</div>' : '');
+    (over > 0 ? '<div class="card" style="margin-bottom:12px;border:1px solid #e5484d;background:rgba(229,72,77,.12);color:#e5484d;font-weight:700;text-align:center;padding:12px">⚠️ فوق الحد بـ ' + money(over) + '</div>' : '') +
+    '<div class="row" style="gap:8px;margin-bottom:12px">' +
+      (canAdd('ded') ? '<button class="btn g" style="flex:1;padding:11px;font-size:14px" onclick="addLinked(\'ded\',\'' + t.id + '\')">➖ نزّل خصم</button>' : '') +
+      (canAdd('bonus') ? '<button class="btn g" style="flex:1;padding:11px;font-size:14px" onclick="addLinked(\'bonus\',\'' + t.id + '\')">➕ نزّل حافز</button>' : '') +
+    '</div>' +
+    (dm.length ? '<div class="ttl">خصومات الشهر — دوس شيل عشان تلغيها</div>' + chips(dm, '−', 'bad') : '') +
+    (bm.length ? '<div class="ttl">حوافز الشهر</div>' + chips(bm, '+', 'ok') : '');
+}
+
+/* ---------- المطلوب مني: مرتبات آخر الشهر + ديون المكتب ---------- */
+function obligations() {
+  const m = today().slice(0, 7);
+  let needSal = 0, overTot = 0; const rows = [];
+  recs('team').forEach(t => {
+    const sal = +t.data.s || 0;
+    const ded = sum(recs('ded').filter(r => r.data.e === t.id && String(r.data.dt || r.at || '').slice(0, 7) === m), r => r.data.a);
+    const bon = sum(recs('bonus').filter(r => r.data.e === t.id && String(r.data.dt || r.at || '').slice(0, 7) === m), r => r.data.a);
+    const took = sum(recs('wd').filter(r => r.data.e === t.id && String(r.data.at || r.at || '').slice(0, 7) === m), r => r.data.a);
+    const net = sal - ded + bon, rem = net - took;
+    if (sal === 0 && took === 0 && ded === 0 && bon === 0) return;
+    if (rem > 0) needSal += rem; else if (rem < 0) overTot += -rem;
+    rows.push({ id: t.id, n: t.data.n || '—', net, took, rem });
+  });
+  rows.sort((a, b) => b.rem - a.rem);
+  const DU = recs('debts').filter(r => !r.data.paid), debtTot = sum(DU, r => +r.data.a || 0), grand = needSal + debtTot;
+  const salList = rows.length ? '<div class="list">' + rows.map(x => '<div class="it" onclick="closeSheet();setTimeout(()=>openRec(\'' + x.id + '\'),320)"><div class="tx" style="min-width:0"><div class="t1">' + esc(x.n) + '</div><div class="t2">صافي ' + money(x.net) + ' − سحب ' + money(x.took) + '</div></div><div class="amt ' + (x.rem < 0 ? 'out' : 'in') + '">' + (x.rem < 0 ? 'سحب زيادة ' + money(-x.rem) : 'باقي له ' + money(x.rem)) + '</div></div>').join('') + '</div>' : '<div class="card empty" style="padding:10px">مفيش فريق</div>';
+  const debtList = DU.length ? '<div class="list">' + DU.map(r => '<div class="it" onclick="closeSheet();setTimeout(()=>openRec(\'' + r.id + '\'),320)"><div class="tx" style="min-width:0"><div class="t1">' + esc(r.data.n || '—') + '</div><div class="t2">' + esc(r.data.r || '') + '</div></div><div class="amt out">' + money(+r.data.a || 0) + '</div></div>').join('') + '</div>' : '<div class="card empty" style="padding:10px">مفيش ديون ✓</div>';
+  const h =
+    '<div class="big" style="margin-bottom:14px"><div class="k w" style="background:var(--card);border-color:var(--ac2)"><div class="l">إجمالي المطلوب مني</div><div class="v num" style="font-size:26px">' + money(grand) + '</div></div>' +
+    '<div class="k"><div class="l">مرتبات لسه محتاج تدفعها</div><div class="v num bad">' + money(needSal) + '</div></div>' +
+    '<div class="k"><div class="l">ديون على المكتب</div><div class="v num bad">' + money(debtTot) + '</div></div>' +
+    (overTot > 0 ? '<div class="k"><div class="l">سحب زيادة من الفريق (ليك عندهم)</div><div class="v num ok">' + money(overTot) + '</div></div>' : '') + '</div>' +
+    '<p class="mu sm" style="margin:2px 2px 10px;line-height:1.7">«باقي له» = صافي مرتبه (بعد الخصم والحافز) − اللي سحبه الشهر ده. المجموع فوق = اللي محتاج تدبّره عشان تقفل الشهر.</p>' +
+    '<div class="ttl">💼 مرتبات ' + mName(m) + '</div>' + salList +
+    '<div class="ttl">🧾 ديون على المكتب</div>' + debtList;
+  sheet('المطلوب مني', h, 'قفل');
 }
 
 /* ---------- فواتير العملاء (صورة تتحمّل + محفوظة) ---------- */
@@ -2043,8 +2087,11 @@ function invReDl(id) { const r = invStoreGet().find(x => x.id === id); if (!r) r
 function teamPage() {
   const T = recs('team'), m = today().slice(0, 7);
   const card = t => {
-    const sal = +t.data.s || 0, lim = +t.data.lim || 0, cap = lim > 0 ? lim : sal;
+    const sal = +t.data.s || 0, lim = +t.data.lim || 0;
     const W = recs('wd').filter(r => r.data.e === t.id && String(r.data.at || r.at || '').slice(0, 7) === m);
+    const ded = sum(recs('ded').filter(r => r.data.e === t.id && String(r.data.dt || r.at || '').slice(0, 7) === m), r => r.data.a);
+    const bon = sum(recs('bonus').filter(r => r.data.e === t.id && String(r.data.dt || r.at || '').slice(0, 7) === m), r => r.data.a);
+    const cap = (lim > 0 ? lim : sal) - ded + bon;
     const took = sum(W, r => r.data.a), over = took - cap;
     return '<div class="card" style="padding:14px;margin-bottom:10px">' +
       '<div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px">' +
@@ -2058,6 +2105,8 @@ function teamPage() {
       '<div class="row" style="gap:18px;margin-top:11px;flex-wrap:wrap">' +
         '<div><div class="mu sm">المرتب</div><div class="num" style="font-weight:700">' + money(sal) + '</div></div>' +
         '<div><div class="mu sm">حد السحب الشهري</div><div class="num" style="font-weight:700">' + (lim > 0 ? money(lim) : 'من المرتب') + '</div></div>' +
+        (ded > 0 ? '<div><div class="mu sm">خصومات الشهر</div><div class="num" style="font-weight:700;color:#e5484d">− ' + money(ded) + '</div></div>' : '') +
+        (bon > 0 ? '<div><div class="mu sm">حوافز الشهر</div><div class="num" style="font-weight:700;color:#30a46c">+ ' + money(bon) + '</div></div>' : '') +
         '<div><div class="mu sm">سحب الشهر ده</div><div class="num" style="font-weight:700' + (over > 0 ? ';color:#e5484d' : '') + '">' + money(took) + '</div></div>' +
       '</div>' +
       (over > 0 ? '<div style="margin-top:9px;color:#e5484d;font-weight:700;font-size:13px">⚠️ فوق الحد بـ ' + money(over) + '</div>' : '') +
