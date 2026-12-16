@@ -302,7 +302,12 @@ const TYPES = { text: 'كلام', number: 'رقم', money: 'فلوس', date: 'ت
 
 /* ---------- الحالة ---------- */
 let ROWS = new Map(), OUT = new Map(), SES = null, ME = null, LAST = '', LASTFULL = 0, syncing = false, syncErr = '', VIEW = { tab: 'home', q: '', f: 'all', m: today().slice(0, 7) }, SAVE_T = 0, POLL = 0, FIRSTSYNC = true;
-let CFG = () => { const r = ROWS.get('cfg'); return r && r.data && Array.isArray(r.data.sections) ? r.data : DEF; };
+const SYS_SECS = ['ded', 'bonus'];
+let CFG = () => {
+  const r = ROWS.get('cfg'); if (!(r && r.data && Array.isArray(r.data.sections))) return DEF;
+  const have = new Set(r.data.sections.map(s => s.k)), miss = SYS_SECS.filter(k => !have.has(k)).map(k => DEF.sections.find(s => s.k === k)).filter(Boolean);
+  return miss.length ? Object.assign({}, r.data, { sections: r.data.sections.concat(miss) }) : r.data;
+};
 const SEC = k => CFG().sections.find(s => s.k === k);
 const recs = k => { const a = []; ROWS.forEach(r => { if (r.coll === k) a.push(r); }); return a; };
 const fOf = (s, t) => s.fields.find(f => f.t === t && !f.off);
